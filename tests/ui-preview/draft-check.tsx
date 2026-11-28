@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DashboardProvider, fixtureTasks, useWorkspace } from './context';
 import { TaskModal } from '../../src/components/TaskModal';
