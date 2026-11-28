@@ -17,7 +17,6 @@ import {
   RealtimeEvent,
   DragTaskInfo,
   TaskOrderUpdate,
-  TaskActivity,
   AuditLogEntry,
   TaskDisciplineMetadata,
   AccessRequest,
@@ -27,7 +26,7 @@ import { ClickUpProvider, useClickUp, type ClickUpContextValue } from './ClickUp
 
 export { useClickUp, type ClickUpContextValue };
 
-import { compareTasksByDeadline, formatBillableHours, getTaskBillableMs, getTaskAssigneeIds } from '../utils/workload';
+import { compareTasksByDeadline, getTaskAssigneeIds } from '../utils/workload';
 import { signInWithGoogle, signOutFirebase, onFirebaseAuthStateChanged, getFirebaseAuth } from '../lib/firebase';
 import {
   getSuperadminEmail,
@@ -135,7 +134,7 @@ export interface WorkspaceContextValue {
   }) => Promise<User>;
   updateUserProfile: (userId: string, updates: Partial<User>) => Promise<User>;
   remapUserTasks: (fromUserIdOrEmail: string, toUserId: string, deleteSourceUser?: boolean) => Promise<{ success: boolean; remappedCount: number; error?: string }>;
-  deleteUser: (userId: string) => Promise<void>;
+  deleteUser: (userId: string, returnActiveToPipeline: boolean, expectedDeletedTaskIds: string[]) => Promise<void>;
   fetchAuditLogs: (limit?: number) => Promise<AuditLogEntry[]>;
   fetchAnalyticsSnapshot: (start: string, end: string, signal: AbortSignal) => Promise<AnalyticsSnapshot | null>;
   downloadAuditLogs: () => void;
@@ -188,8 +187,8 @@ export interface WorkspaceContextValue {
     clickupTaskTypeId?: string;
     clickupTaskTypeFieldId?: string;
   }) => Promise<Task>;
-  updateTask: (id: string, updates: Partial<Task>) => Promise<Task>;
-  adjustBillableHours: (taskId: string, newDurationMs: number, reason?: string) => Promise<Task>;
+  updateTask: (id: string, updates: Partial<Task>, expectedUpdatedAt?: string | null) => Promise<Task>;
+  adjustBillableHours: (taskId: string, newDurationMs: number, reason: string | undefined, expectedUpdatedAt: string | null) => Promise<Task>;
   deleteTask: (id: string) => Promise<void>;
   removeAssigneeOrDeleteTask: (id: string, removeAssigneeId?: string) => Promise<void>;
   shareTaskWithUser: (taskId: string, targetUserId: string) => Promise<Task>;
@@ -878,25 +877,28 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     return newUser;
   }, []);
 
-  const deleteUser = useCallback(async (userId: string): Promise<void> => {
-    setUsers(prev => prev.filter(u => u.id !== userId));
-    setTasks(prev => removeUserFromTaskList(prev, userId).keptTasks);
-    setCurrentUser(prev => (prev?.id === userId ? null : prev));
+  const deleteUser = useCallback(async (
+    userId: string, returnActiveToPipeline: boolean, expectedDeletedTaskIds: string[],
+  ): Promise<void> => {
+    if (!navigator.onLine) throw new Error('You’re offline. Reconnect to delete this member.');
     try {
-      if (!navigator.onLine) throw new Error('Offline');
-      const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
-      if (res.status >= 400 && res.status < 500) {
-        const errData = await res.json().catch(() => ({}));
-        throw new ClientRejectedError(errData.error || `Request rejected (${res.status})`, res.status);
-      }
-      if (!res.ok) throw new Error(`Server returned ${res.status}`);
-    } catch (err) {
-      if (err instanceof ClientRejectedError) {
-        void fetchState();
-        throw err;
-      }
-      enqueueMutation({ type: 'delete_user', endpoint: `/api/users/${userId}`, method: 'DELETE' });
-      setSyncStatus('offline');
+      const res = await fetch(`/api/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify({ returnActiveToPipeline, expectedDeletedTaskIds }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new ClientRejectedError(result.error || 'Could not confirm member deletion.', res.status);
+      const updated = new Map<string, Task>((result.updatedTasks || []).map((task: Task) => [task.id, task]));
+      const deleted = new Set<string>(result.deletedTaskIds || []);
+      setUsers(prev => prev.filter(user => user.id !== userId));
+      setTasks(prev => prev.filter(task => !deleted.has(task.id)).map(task => updated.get(task.id) ?? task));
+      setCurrentUser(prev => prev?.id === userId ? null : prev);
+    } catch (error) {
+      void fetchState();
+      if (error instanceof ClientRejectedError) throw error;
+      throw new Error('Could not confirm member deletion. Check the workspace before trying again.');
     }
   }, [fetchState]);
 
@@ -1017,7 +1019,41 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
   }, []);
 
-  const updateTask = useCallback(async (id: string, updates: Partial<Task>): Promise<Task> => {
+  // Full edit forms keep their drafts open until the server confirms the version and save.
+  const saveVersionedTask = useCallback(async (
+    id: string, updates: Partial<Task> & { adjustmentReason?: string }, expectedUpdatedAt: string | null,
+  ): Promise<Task> => {
+    if (!navigator.onLine) throw new Error('You’re offline. Your draft is still here. Reconnect and try again.');
+    let res: Response;
+    try {
+      res = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify({ ...updates, expectedUpdatedAt }),
+      });
+    } catch {
+      void fetchState();
+      throw new Error('Could not confirm the save. Your draft is still here. Check your connection and try again.');
+    }
+    if (!res.ok) {
+      if (res.status === 404 || res.status === 409) void fetchState();
+      if (res.status === 401) throw new ClientRejectedError('Your session expired. Copy your draft before signing in again.', res.status);
+      if (res.status === 403) throw new ClientRejectedError('You no longer have permission to edit this task. Your draft is still here.', res.status);
+      if (res.status === 404) throw new ClientRejectedError('This task is no longer available. Copy any changes you need from your draft.', res.status);
+      if (res.status === 429) throw new ClientRejectedError('Too many requests. Wait a moment and try again. Your draft is still here.', res.status);
+      const result = await res.json().catch(() => ({}));
+      throw new ClientRejectedError(result.error || 'Could not save this task. Your draft is still here. Try again.', res.status);
+    }
+    const task: Task = await res.json();
+    setTasks(prev => prev.map(item => item.id === id && (!item.updatedAt || item.updatedAt <= task.updatedAt) ? task : item));
+    return task;
+  }, [fetchState]);
+
+  const updateTask = useCallback(async (
+    id: string, updates: Partial<Task>, expectedUpdatedAt?: string | null,
+  ): Promise<Task> => {
+    if (expectedUpdatedAt !== undefined) return saveVersionedTask(id, updates, expectedUpdatedAt);
     let optimisticTask: Task | undefined;
     setTasks(prev => {
       const next = applyOptimisticTaskUpdate(prev, id, updates);
@@ -1052,79 +1088,14 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       setSyncStatus('offline');
     }
     return optimisticTask || (tasksRef.current.find(t => t.id === id) as Task);
-  }, [fetchState]);
+  }, [fetchState, saveVersionedTask]);
 
-  const adjustBillableHours = useCallback(
-    async (taskId: string, newDurationMs: number, reason?: string): Promise<Task> => {
-      const cleanDuration = Math.max(0, Math.round(newDurationMs));
-      const currentTask = tasksRef.current.find(t => t.id === taskId);
-      const previousBillableMs = currentTask ? getTaskBillableMs(currentTask) : 0;
-      const oldFormatted = formatBillableHours(previousBillableMs);
-      const newFormatted = formatBillableHours(cleanDuration);
-      const newStartedAt = currentTask?.status === 'in_progress' ? new Date().toISOString() : undefined;
-      const trimmedReason = reason?.trim() || '';
-
-      const activityEntry: TaskActivity = {
-        id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        timestamp: new Date().toISOString(),
-        action: 'billable_adjusted',
-        from: oldFormatted,
-        to: newFormatted,
-        actorName: currentUserRef.current?.name,
-        details: `Billable hours adjusted from ${oldFormatted} to ${newFormatted}${trimmedReason ? ` (${trimmedReason})` : ''}`,
-      };
-
-      let optimisticTask: Task | undefined;
-      setTasks(prev =>
-        prev.map(t => {
-          if (t.id !== taskId) return t;
-          optimisticTask = {
-            ...t,
-            inProgressDurationMs: cleanDuration,
-            inProgressStartedAt: newStartedAt,
-            updatedAt: new Date().toISOString(),
-            activityLog: [activityEntry, ...(t.activityLog || [])].slice(0, 15),
-          };
-          return optimisticTask;
-        })
-      );
-
-      const payload = {
-        inProgressDurationMs: cleanDuration,
-        inProgressStartedAt: newStartedAt,
-        adjustmentReason: trimmedReason || undefined,
-        actorName: currentUserRef.current?.name || undefined,
-      };
-
-      try {
-        if (!navigator.onLine) throw new Error('Offline');
-        const res = await fetch(`/api/tasks/${taskId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) {
-          const serverTask: Task = await res.json();
-          setTasks(prev => prev.map(t => (t.id === taskId ? serverTask : t)));
-          return serverTask;
-        }
-        if (res.status >= 400 && res.status < 500) {
-          const errData = await res.json().catch(() => ({}));
-          throw new ClientRejectedError(errData.error || `Request failed (${res.status})`, res.status);
-        }
-        throw new Error(`Server returned ${res.status}`);
-      } catch (err) {
-        if (err instanceof ClientRejectedError) {
-          void fetchState();
-          throw err;
-        }
-        enqueueMutation({ type: 'update_task', endpoint: `/api/tasks/${taskId}`, method: 'PUT', payload });
-        setSyncStatus('offline');
-      }
-      return optimisticTask || (tasksRef.current.find(t => t.id === taskId) as Task);
-    },
-    [fetchState]
-  );
+  const adjustBillableHours = useCallback((
+    taskId: string, newDurationMs: number, reason: string | undefined, expectedUpdatedAt: string | null,
+  ): Promise<Task> => saveVersionedTask(taskId, {
+    inProgressDurationMs: Math.max(0, Math.round(newDurationMs)),
+    adjustmentReason: reason?.trim() || undefined,
+  }, expectedUpdatedAt), [saveVersionedTask]);
 
   const deleteTask = useCallback(async (id: string): Promise<void> => {
     setTasks(prev => prev.filter(t => t.id !== id));

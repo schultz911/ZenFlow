@@ -141,7 +141,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || isSubmitting || isRemapping) return;
     setError(null);
 
     const cleanName = name.trim();

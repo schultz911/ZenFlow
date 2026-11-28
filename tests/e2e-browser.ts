@@ -1045,6 +1045,25 @@ try {
     await context.close();
   }
 
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 700 }, forcedColors: 'active', reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    attachErrorListeners(page, 'workspace-boundaries');
+    await page.goto(`${PREVIEW_URL}?fixture=stress`);
+    const search = page.getByRole('textbox', { name: /Search tasks, members/ });
+    for (const term of ['revision', 'كارهای‌نهايي', '日本語', '🎨']) {
+      await search.fill(term);
+      await page.getByRole('button', { name: 'Révision کارهای‌نهایی 日本語 🎨', exact: true }).waitFor();
+    }
+    await search.fill('W'.repeat(180));
+    await page.getByText('No matching tasks in pipeline', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.goto(`${PREVIEW_URL}?fixture=empty`);
+    await page.getByText('Team Pipeline is currently empty', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'New Brief', exact: true }).first().isEnabled(), true);
+    await context.close();
+  }
+  await import('./ui-draft-regression.mjs');
   assert.deepEqual(pageErrors, [], `Uncaught page errors:\n${pageErrors.join('\n')}`);
   assert.deepEqual(consoleErrors, [], `Console errors:\n${consoleErrors.join('\n')}`);
 } finally {

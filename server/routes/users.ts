@@ -35,7 +35,7 @@ function remapTaskAssignees(task: Task, sourceRefs: string[], targetUserId: stri
 }
 
 export function registerUserRoutes(app: Express, deps: RouteDeps) {
-  const { repo, broadcastEvent, workspaceWrite } = deps;
+  const { repo, clickup, broadcastEvent, workspaceWrite } = deps;
 
   app.post('/api/auth/verify-email', workspaceWrite(async (req: Request, res: Response) => {
     const { email } = req.body || {};
@@ -496,14 +496,31 @@ export function registerUserRoutes(app: Express, deps: RouteDeps) {
     if (userIndex === -1) return res.status(404).json({ error: 'User not found' });
 
     const removedUser = store.users[userIndex];
-    const { keptTasks, updatedTasks, deletedTaskIds } = removeUserFromTaskList(store.tasks, id);
+    const returnActive = req.body?.returnActiveToPipeline;
+    if (returnActive !== undefined && typeof returnActive !== 'boolean') {
+      return res.status(400).json({ error: 'Choose whether to return active tasks to the pipeline.' });
+    }
+    const { keptTasks, updatedTasks, deletedTaskIds } = removeUserFromTaskList(
+      store.tasks, id, new Date().toISOString(), returnActive
+    );
+    if (updatedTasks.length + deletedTaskIds.length >= 500) {
+      return res.status(409).json({ error: 'This member has too many linked tasks for one deletion. Transfer some tasks to another member, then try again.' });
+    }
+    const expectedDeletedTaskIds = req.body?.expectedDeletedTaskIds;
+    if (expectedDeletedTaskIds !== undefined) {
+      if (!Array.isArray(expectedDeletedTaskIds) || expectedDeletedTaskIds.some(id => typeof id !== 'string')) {
+        return res.status(400).json({ error: 'Invalid list of tasks to delete.' });
+      }
+      const reviewedIds = new Set(expectedDeletedTaskIds);
+      if (reviewedIds.size !== deletedTaskIds.length || deletedTaskIds.some(id => !reviewedIds.has(id))) {
+        return res.status(409).json({ error: 'The tasks marked for permanent deletion have changed. Review the updated task counts before confirming again.' });
+      }
+    }
 
     try {
-      await repo.deleteUser(removedUser.id);
-      if (deletedTaskIds.length > 0) await repo.batchDeleteTasks(deletedTaskIds);
-      if (updatedTasks.length > 0) await repo.batchSaveTasks(updatedTasks);
+      await repo.saveMemberDeletion(id, updatedTasks, deletedTaskIds);
     } catch {
-      return res.status(503).json({ error: 'Cloud storage write failed; user deletion was not completed. Please retry.' });
+      return res.status(503).json({ error: 'Could not confirm member deletion. Check the workspace before trying again.' });
     }
 
     store.users.splice(userIndex, 1);
@@ -523,6 +540,19 @@ export function registerUserRoutes(app: Express, deps: RouteDeps) {
       details: `User account "${removedUser.name}" (${removedUser.email}) deleted and ${deletedTaskIds.length} associated task(s) purged`,
       metadata: { deletedTaskCount: deletedTaskIds.length },
     });
-    res.json({ success: true, deletedUser: removedUser, deletedTaskCount: deletedTaskIds.length });
+    res.json({ success: true, updatedTasks, deletedTaskIds, deletedTaskCount: deletedTaskIds.length });
+    const caller: User | undefined = res.locals.caller;
+    const token = returnActive && clickup.resolveToken(caller);
+    if (token) {
+      // Keep the same outbound sync as a manual move to Pipeline.
+      void repo.runMutation(async () => {
+        if (repo.purgeNeedsRetry()) return;
+        for (const task of updatedTasks) {
+          if (task.status === 'pipeline' && task.assigneeIds?.length === 0 && repo.getTasks().includes(task)) {
+            await clickup.syncTaskToClickUp(task, token, undefined, caller?.id);
+          }
+        }
+      }).catch(error => console.error('[ClickUp] Could not sync tasks returned to Pipeline:', error));
+    }
   }));
 }

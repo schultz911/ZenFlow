@@ -233,3 +233,58 @@ test('legacy brief ownership is inferred only from a unique creator in a known c
   assert.equal(repo.getTasks().find(task => task.id === 'ambiguous')?.owningClusterId, undefined);
   assert.equal(adapter.loadInitialStore().tasks.find(task => task.id === 'unique')?.owningClusterId, 'cd');
 });
+
+test('task and hours edits reject an outdated version inside the workspace write lock', async () => {
+  const server = await fixtureServer();
+  try {
+    const before = server.store.tasks.find(task => task.id === 'a')!;
+    const edits = [{ title: 'Revised title' }, { inProgressDurationMs: 3_600_000 }];
+    const results = await Promise.all(edits.map(edit => server.request('/tasks/a', 'root', 'PUT', {
+      ...edit, expectedUpdatedAt: before.updatedAt,
+    })));
+    assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+    const saved = await results.find(result => result.ok)!.json();
+    assert.notEqual(saved.updatedAt, before.updatedAt);
+    const conflict = await results.find(result => result.status === 409)!.json();
+    assert.match(conflict.error, /changed while you were editing/);
+    assert.equal(server.store.tasks.find(task => task.id === 'a')?.updatedAt, saved.updatedAt);
+  } finally {
+    await server.close();
+  }
+});
+
+test('member deletion commits returned, shared and deleted tasks together and leaves state alone on failure', async () => {
+  const server = await fixtureServer();
+  try {
+    server.store.tasks.push(
+      fixtureTask('shared-delete', 'alice', { assigneeIds: ['alice', 'bob'] }),
+      fixtureTask('old-delete', 'alice', 'archived')
+    );
+    const before = structuredClone(server.store);
+    const stale = await server.request('/users/alice', 'root', 'DELETE', {
+      returnActiveToPipeline: true, expectedDeletedTaskIds: [],
+    });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(server.store, before);
+    const save = server.repo.saveMemberDeletion;
+    server.repo.saveMemberDeletion = async () => { throw new Error('Storage unavailable'); };
+    const request = () => server.request('/users/alice', 'root', 'DELETE', {
+      returnActiveToPipeline: true, expectedDeletedTaskIds: ['old-delete'],
+    });
+    assert.equal((await request()).status, 503);
+    assert.deepEqual(server.store, before);
+    server.repo.saveMemberDeletion = save;
+    const response = await request();
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.deepEqual(result.deletedTaskIds, ['old-delete']);
+    assert.equal(server.store.users.some(user => user.id === 'alice'), false);
+    const returned = server.store.tasks.find(task => task.id === 'a')!;
+    assert.equal(returned.status, 'pipeline');
+    assert.deepEqual(returned.assigneeIds, []);
+    assert.equal(returned.dueDate, undefined);
+    assert.deepEqual(server.store.tasks.find(task => task.id === 'shared-delete')?.assigneeIds, ['bob']);
+  } finally {
+    await server.close();
+  }
+});

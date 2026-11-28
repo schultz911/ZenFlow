@@ -130,13 +130,17 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
 
   // Initialize board and form when task changes or modal opens
   const initialSnapshotRef = useRef<string>('');
+  const initializedTaskRef = useRef<string | null>(null);
   useEffect(() => {
     if (!isOpen || !task) {
       setFeedback(null);
       setIsSubmitting(false);
       initialSnapshotRef.current = '';
+      initializedTaskRef.current = null;
       return;
     }
+    if (initializedTaskRef.current === task.id) return;
+    initializedTaskRef.current = task.id;
 
     const ownerFallback = task.status === 'retainer' ? sourceUser : null;
     const preselectedUser = initialTargetUserId

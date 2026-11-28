@@ -465,7 +465,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
               aria-haspopup="menu"
               aria-expanded={showMobileActionsMenu}
               aria-controls={showMobileActionsMenu ? 'mobile-actions-menu' : undefined}
-              aria-label="Analytics and export actions"
+              aria-label="More analytics and export actions"
               title="Analytics and export actions"
               onClick={e => {
                 if (!showMobileActionsMenu && e.detail === 0) {

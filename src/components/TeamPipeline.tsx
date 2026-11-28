@@ -694,7 +694,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                           title="Click to inspect brief details"
                           className="mobile-tap-control sm:min-h-6 w-full text-left cursor-pointer rounded px-1 -mx-1 py-0 flex items-start text-[var(--text-primary)] hover:text-[#1d4ed8] dark:hover:text-blue-400 hover:bg-[var(--surface-subtle)] transition-colors"
                         >
-                          <span className="line-clamp-2">{task.title}</span>
+                          <bdi className="min-w-0 line-clamp-2 wrap-anywhere">{task.title}</bdi>
                         </button>
                       </h3>
 

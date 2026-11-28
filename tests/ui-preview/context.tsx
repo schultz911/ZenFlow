@@ -37,6 +37,8 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const isFreshOnboarding = new URLSearchParams(window.location.search).get('onboarding') === 'fresh';
   const params = new URLSearchParams(window.location.search);
   const largerFixture = params.get('fixture') === 'large';
+  const stressFixture = params.get('fixture') === 'stress';
+  const emptyFixture = params.get('fixture') === 'empty';
   const [rejectNextBrief, setRejectNextBrief] = useState(params.get('brief') === 'fail-once');
   const [rejectNextAssignment, setRejectNextAssignment] = useState(params.get('assignment') === 'fail-once');
   const [pipelineMoveRejection, setPipelineMoveRejection] = useState(Number(params.get('pipelineMove')));
@@ -51,7 +53,15 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ] : params.get('ownership') === 'long-name' ? fixtureUsers.map(user =>
     user.id === 'u-content' ? { ...user, name: 'Ava Alexandra Writer With an Unusually Long Display Name' } : user
   ) : fixtureUsers);
-  const [tasks, setTasks] = useState<Task[]>(() => largerFixture ? [
+  const [tasks, setTasks] = useState<Task[]>(() => emptyFixture ? [] : stressFixture ? [
+    ...fixtureTasks,
+    ...Array.from({ length: 1000 }, (_, i): Task => ({
+      ...fixtureTasks[0],
+      id: `t-stress-${i}`,
+      order: i + 2,
+      title: i === 999 ? 'Révision کارهای‌نهایی 日本語 🎨' : `Brief ${i + 1}`,
+    })),
+  ] : largerFixture ? [
     ...fixtureTasks,
     ...Array.from({ length: 10 }, (_, i): Task => ({
       ...fixtureTasks[i % 2],

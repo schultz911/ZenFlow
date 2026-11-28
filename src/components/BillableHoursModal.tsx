@@ -9,7 +9,7 @@ interface BillableHoursModalProps {
   isOpen: boolean;
   task: Task | null;
   onClose: () => void;
-  onSave: (taskId: string, newDurationMs: number, reason?: string) => Promise<void>;
+  onSave: (taskId: string, newDurationMs: number, reason: string | undefined, expectedUpdatedAt: string | null) => Promise<void>;
 }
 
 const QUICK_PRESETS = [
@@ -38,9 +38,18 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const hoursInputRef = useRef<HTMLInputElement>(null);
+  const initializedTaskRef = useRef<string | null>(null);
+  const initialTaskVersionRef = useRef<string | undefined>(undefined);
 
   // Derive initial values when task changes or modal opens
   useEffect(() => {
+    if (!isOpen || !task) {
+      initializedTaskRef.current = null;
+      return;
+    }
+    if (initializedTaskRef.current === task.id) return;
+    initializedTaskRef.current = task.id;
+    initialTaskVersionRef.current = task.updatedAt;
     if (isOpen && task) {
       const currentMs = getTaskBillableMs(task);
       const totalMinutes = Math.round(currentMs / 60000);
@@ -51,9 +60,10 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
       setIsSubmitting(false);
 
       // Focus input on mount
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         hoursInputRef.current?.select();
       }, 50);
+      return () => clearTimeout(timer);
     }
   }, [isOpen, task]);
 
@@ -84,11 +94,15 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!task || isSubmitting) return;
+    if (initialTaskVersionRef.current && task.updatedAt !== initialTaskVersionRef.current) {
+      setSaveError('This task changed while you were editing. Your adjustment is still here. Note it down, then close and reopen the task to review the latest recorded time.');
+      return;
+    }
 
     setSaveError(null);
     setIsSubmitting(true);
     try {
-      await onSave(task.id, newDurationMs, reason.trim() || undefined);
+      await onSave(task.id, newDurationMs, reason.trim() || undefined, initialTaskVersionRef.current ?? null);
       onClose();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save billable duration. Please try again.');

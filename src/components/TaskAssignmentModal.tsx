@@ -60,6 +60,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
   const [confirmOverload, setConfirmOverload] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const initialSnapshotRef = useRef<string>('');
+  const initializedTaskRef = useRef<string | null>(null);
 
   // Resolved discipline for this task
   const taskDiscipline = useMemo(() => {
@@ -80,8 +81,11 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
   useEffect(() => {
     if (!isOpen || !task) {
       initialSnapshotRef.current = '';
+      initializedTaskRef.current = null;
       return;
     }
+    if (initializedTaskRef.current === task.id) return;
+    initializedTaskRef.current = task.id;
     const rawInitUser = task.userId || initialAssigneeId || '';
     const initUser = rawInitUser && eligibleUsers.some(u => u.id === rawInitUser) ? rawInitUser : '';
     const initLoad: CognitiveLoad = task.cognitiveLoad || 'medium';
@@ -190,7 +194,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
 
     if (selectedUserId) {
       const targetUser = users.find(u => u.id === selectedUserId);
-      if (targetUser && targetUser.role && targetUser.role !== taskDiscipline) {
+      if (!targetUser || targetUser.role !== taskDiscipline) {
         setSubmitError(`Choose an eligible member from the ${taskDiscipline} team.`);
         return;
       }
@@ -225,7 +229,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
         startDate: selectedUserId ? (task.startDate || todayIso) : undefined,
         cognitiveLoad,
         estimatedHours: parsedHours,
-      });
+      }, task.updatedAt ?? null);
       onAssigned(task.id, selectedUserObj?.name || 'Unassigned', willMoveToTodo ? 'To Do' : 'Team Pipeline');
       onClose();
     } catch (err) {
@@ -235,6 +239,8 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
         setSubmitError('Your session expired. Sign in again, then reopen the brief in Pipeline.');
       } else if (status === 403) {
         setSubmitError('You don’t have permission to save this assignment. Ask a lead or administrator with access to the brief.');
+      } else if (status === 404 || status === 409 || status === 429 || status === undefined) {
+        setSubmitError(err instanceof Error ? err.message : 'Could not save the assignment. Your changes are still here. Try saving again.');
       } else {
         setSubmitError('Could not save the assignment. Your changes are still here. Try saving again.');
       }

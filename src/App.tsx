@@ -1,3 +1,4 @@
+import { normalizeSearchText } from './utils/search';
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { DashboardProvider, useAuth, useBoardUi, useWorkspace } from './context/DashboardContext';
 import { Header } from './components/Header';
@@ -207,14 +208,14 @@ function DashboardContent() {
   const userNameMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const u of users) {
-      map.set(u.id, u.name.toLowerCase());
+      map.set(u.id, normalizeSearchText(u.name));
     }
     return map;
   }, [users]);
 
   // Filter tasks by search query across tasks, clients, projects, and members
   const filteredTasks = useMemo(() => {
-    const trimmed = searchQuery.trim().toLowerCase();
+    const trimmed = normalizeSearchText(searchQuery.trim());
     if (!trimmed) return tasks;
 
     const map = new Map<string, Task>();
@@ -229,11 +230,11 @@ function DashboardContent() {
           });
         if (!belongs) continue;
       }
-      const matchesTitle = task.title.toLowerCase().includes(trimmed);
-      const matchesDesc = task.description ? task.description.toLowerCase().includes(trimmed) : false;
-      const matchesClient = task.client ? task.client.toLowerCase().includes(trimmed) : false;
-      const matchesProject = task.project ? task.project.toLowerCase().includes(trimmed) : false;
-      const matchesParent = task.parentTaskTitle?.toLowerCase().includes(trimmed) || false;
+      const matchesTitle = normalizeSearchText(task.title).includes(trimmed);
+      const matchesDesc = task.description ? normalizeSearchText(task.description).includes(trimmed) : false;
+      const matchesClient = task.client ? normalizeSearchText(task.client).includes(trimmed) : false;
+      const matchesProject = task.project ? normalizeSearchText(task.project).includes(trimmed) : false;
+      const matchesParent = normalizeSearchText(task.parentTaskTitle ?? '').includes(trimmed);
       const matchesUser = getTaskAssigneeIds(task).some(uid => userNameMap.get(uid)?.includes(trimmed));
 
       if (matchesTitle || matchesDesc || matchesClient || matchesProject || matchesParent || matchesUser) {
@@ -245,7 +246,7 @@ function DashboardContent() {
 
   // Cross-role search result counts for global navigation (Content & Design)
   const searchRoleMatches = useMemo(() => {
-    const trimmed = searchQuery.trim().toLowerCase();
+    const trimmed = normalizeSearchText(searchQuery.trim());
     if (!trimmed) return null;
 
     const counts: Record<string, number> = {
@@ -270,9 +271,9 @@ function DashboardContent() {
     for (const u of users) {
       if (
         (activeBoardId === 'all' || u.id === activeBoardId || u.creativeDirectorId === activeBoardId) && (
-        u.name.toLowerCase().includes(trimmed) ||
-        u.email.toLowerCase().includes(trimmed) ||
-        (u.designation && u.designation.toLowerCase().includes(trimmed)))
+        normalizeSearchText(u.name).includes(trimmed) ||
+        normalizeSearchText(u.email).includes(trimmed) ||
+        (u.designation && normalizeSearchText(u.designation).includes(trimmed)))
       ) {
         if (u.role && counts[u.role] !== undefined) {
           counts[u.role]++;
@@ -288,7 +289,7 @@ function DashboardContent() {
   // Filter users by role tab ('all' | 'content' | 'design') and active team board
   // When search is active, show only users who match the query or have matching tasks
   const roleFilteredUsers = useMemo(() => {
-    const trimmed = searchQuery.trim().toLowerCase();
+    const trimmed = normalizeSearchText(searchQuery.trim());
     let boardUsers = users;
 
     // When searching, allow finding members across boards in the active role tab
@@ -310,9 +311,9 @@ function DashboardContent() {
         }
       }
       filtered = filtered.filter(u => {
-        const matchesName = u.name.toLowerCase().includes(trimmed);
-        const matchesEmail = u.email.toLowerCase().includes(trimmed);
-        const matchesDesignation = u.designation ? u.designation.toLowerCase().includes(trimmed) : false;
+        const matchesName = normalizeSearchText(u.name).includes(trimmed);
+        const matchesEmail = normalizeSearchText(u.email).includes(trimmed);
+        const matchesDesignation = u.designation ? normalizeSearchText(u.designation).includes(trimmed) : false;
         const hasTasks = usersWithMatchingTasks.has(u.id);
         return matchesName || matchesEmail || matchesDesignation || hasTasks;
       });
@@ -485,8 +486,8 @@ function DashboardContent() {
   }, []);
 
   const handleSaveBillableHours = useCallback(
-    async (taskId: string, newDurationMs: number, reason?: string) => {
-      await adjustBillableHours(taskId, newDurationMs, reason);
+    async (taskId: string, newDurationMs: number, reason: string | undefined, expectedUpdatedAt: string | null) => {
+      await adjustBillableHours(taskId, newDurationMs, reason, expectedUpdatedAt);
     },
     [adjustBillableHours]
   );
@@ -918,13 +919,16 @@ function DashboardContent() {
             onCloseForceOpen={() => setSetupChecklistOpen(false)}
           />
 
+          <p role="status" className="sr-only">
+            {searchQuery.trim() && `${matchingPipelineCount} pipeline results, ${matchingAssignedCount} assigned task results, ${roleFilteredUsers.length} members.`}
+          </p>
           {/* Search Results Summary & Cross-Tab Navigation Ribbon */}
           {searchQuery.trim() && (
             <div className="mb-4 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-[var(--text-secondary)]">
+              <div className="flex min-w-0 items-center gap-2 text-[var(--text-secondary)]">
                 <Search className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
-                <span className="tabular-nums">
-                  {activeBoardId === 'all' ? 'All clusters' : 'Selected cluster'} · Results for &ldquo;<span className="font-semibold text-[var(--text-primary)]">{searchQuery.trim()}</span>&rdquo;:{' '}
+                <span className="min-w-0 wrap-anywhere tabular-nums">
+                  {activeBoardId === 'all' ? 'All clusters' : 'Selected cluster'} · Results for &ldquo;<bdi className="font-semibold text-[var(--text-primary)]">{searchQuery.trim()}</bdi>&rdquo;:{' '}
                   <span className="font-semibold text-[#1d4ed8] dark:text-blue-400">{matchingPipelineCount} pipeline brief{matchingPipelineCount === 1 ? '' : 's'}</span> ·{' '}
                   <span className="font-semibold text-[#1d4ed8] dark:text-blue-400">{matchingAssignedCount} assigned task{matchingAssignedCount === 1 ? '' : 's'}</span> · {roleFilteredUsers.length} member{roleFilteredUsers.length === 1 ? '' : 's'}.
                 </span>

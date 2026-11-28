@@ -1338,11 +1338,11 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 exit={{ opacity: 0 }}
                                 data-quick-add-transition
                                 onClick={() => requestQuickAddChange(() => resetQuickAdd(col.status))}
-                                aria-label={`Add task to ${col.title} for ${user.name}`}
+                                aria-label={`${isDropActive ? `Drop in ${col.title}` : `Add or drop a task in ${col.title}`} for ${user.name}`}
                                 className={`flex w-full h-12 cursor-pointer flex-col items-center justify-center rounded-[7px] px-3 py-2 text-center transition-colors ${
                                   isDropActive
                                     ? 'border border-dashed border-[#1d4ed8] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300'
-                                    : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-secondary)]'
+                                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
                                 <span className="inline-flex items-center gap-1 text-[11px] font-medium">

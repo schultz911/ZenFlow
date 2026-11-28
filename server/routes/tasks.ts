@@ -537,8 +537,12 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
 
     const currentTask = store.tasks[taskIndex];
     const body = req.body || {};
+    if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== (currentTask.updatedAt ?? null)) {
+      return res.status(409).json({ error: 'This task changed while you were editing. Your draft is still here. Copy your changes, then reopen the task to review the latest version.' });
+    }
     const caller: User | undefined = res.locals.caller;
-    const now = new Date();
+    const currentVersionTime = Date.parse(currentTask.updatedAt);
+    const now = new Date(Math.max(Date.now(), Number.isFinite(currentVersionTime) ? currentVersionTime + 1 : 0));
     const nowIso = now.toISOString();
     if (body.owningClusterId !== undefined && !store.users.some(user => user.id === body.owningClusterId && user.isCreativeDirector)) {
       return res.status(400).json({ error: 'Choose an existing Creative Director cluster.' });
@@ -908,8 +912,9 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
     }
 
     try {
-      if (parentToSave) await repo.saveParentTask(parentToSave);
-      if (siblingBroadcasts.length > 0) {
+      if (parentToSave) {
+        await repo.savePipelineBundle(parentToSave, [updatedTask, ...siblingBroadcasts]);
+      } else if (siblingBroadcasts.length > 0) {
         await repo.batchSaveTasks([updatedTask, ...siblingBroadcasts]);
       } else {
         await repo.saveTask(updatedTask);

@@ -213,8 +213,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
       vals.brandAssetsReferences,
     ]);
 
+  const initializedTaskRef = useRef<string | null>(null);
+  const initialTaskVersionRef = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedTaskRef.current = null;
+      return;
+    }
+    const formKey = taskToEdit ? `task:${taskToEdit.id}` : 'new';
+    if (initializedTaskRef.current === formKey) return;
+    initializedTaskRef.current = formKey;
+    initialTaskVersionRef.current = taskToEdit?.updatedAt;
     if (taskToEdit) {
       const ids = getTaskAssigneeIds(taskToEdit);
       const folded = foldLegacyDisciplineMetadata(taskToEdit);
@@ -404,7 +413,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canEdit) return;
+    if (!canEdit || isSubmitting) return;
+    if (taskToEdit && initialTaskVersionRef.current && taskToEdit.updatedAt !== initialTaskVersionRef.current) {
+      setSubmitError('This task changed while you were editing. Your draft is still here. Copy any changes you need, then close and reopen the task to review the latest version.');
+      return;
+    }
     const effectiveAssignees = assigneeIds.length > 0 ? assigneeIds : (userId ? [userId] : []);
     if (!title.trim()) {
       setActiveTab('details');
@@ -484,7 +497,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           priority: finalPriority,
           contentDocLink: trimmedDocLink || undefined,
           disciplineMetadata: nextDisciplineMetadata ?? ({} as TaskDisciplineMetadata),
-        });
+        }, initialTaskVersionRef.current ?? null);
       } else {
         await createTask({
           userId: effectiveAssignees[0] || undefined,

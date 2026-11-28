@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ExternalLink, Link2, Plus, X } from 'lucide-react';
 import { isValidHttpUrl } from '../../utils/taskMetadata';
 
@@ -25,7 +25,23 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleAdd = (onBlur = false) => {
+  const addButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!isAdding && restoreFocus.current) {
+      restoreFocus.current = false;
+      addButton.current?.focus();
+    }
+  }, [isAdding]);
+
+  const cancelAdd = () => {
+    restoreFocus.current = true;
+    setIsAdding(false);
+    setDraft('');
+    setError(null);
+  };
+
+  const handleAdd = () => {
     const trimmed = draft.trim();
     if (!trimmed) {
       setIsAdding(false);
@@ -33,11 +49,7 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
       return;
     }
     if (!isValidHttpUrl(trimmed)) {
-      if (onBlur) {
-        setError(null);
-      } else {
-        setError('Enter a valid URL starting with http:// or https://');
-      }
+      setError('Enter a valid URL starting with http:// or https://');
       return;
     }
     if (!links.includes(trimmed)) {
@@ -61,6 +73,7 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
         {!readOnly && !isAdding && (
           <button
             type="button"
+            ref={addButton}
             onClick={() => {
               setIsAdding(true);
               setError(null);
@@ -82,24 +95,28 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
               aria-labelledby={`${id}-label`}
               type="url"
               value={draft}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? `${id}-error` : undefined}
               onChange={e => {
                 setDraft(e.target.value);
+                const value = e.target.value.trim();
+                e.target.setCustomValidity(value && !isValidHttpUrl(value) ? 'Enter a valid URL starting with http:// or https://' : '');
                 if (error) setError(null);
               }}
+              onInvalid={() => setError('Enter a valid URL starting with http:// or https://')}
               onKeyDown={e => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   handleAdd();
                 } else if (e.key === 'Escape') {
-                  setIsAdding(false);
-                  setDraft('');
-                  setError(null);
+                  e.preventDefault();
+                  cancelAdd();
                 }
               }}
               onBlur={e => {
                 const action = (e.relatedTarget as HTMLElement | null)?.dataset?.linkAction;
                 if (action === 'cancel' || action === 'add') return;
-                handleAdd(true);
+                handleAdd();
               }}
               placeholder={placeholder}
               autoFocus
@@ -108,7 +125,7 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
             <button
               type="button"
               data-link-action="add"
-              onClick={() => handleAdd(false)}
+              onClick={handleAdd}
               className="button-primary shrink-0"
             >
               Add
@@ -116,17 +133,13 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
             <button
               type="button"
               data-link-action="cancel"
-              onClick={() => {
-                setIsAdding(false);
-                setDraft('');
-                setError(null);
-              }}
+              onClick={cancelAdd}
               className="button-secondary shrink-0"
             >
               Cancel
             </button>
           </div>
-          {error && <p className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
+          {error && <p id={`${id}-error`} role="alert" className="text-[11px] text-red-600 dark:text-red-400">{error}</p>}
         </div>
       )}
 

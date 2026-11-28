@@ -307,7 +307,13 @@ export function archiveExpiredDoneTasks(tasks: Task[], now: Date = new Date()): 
   return newlyArchived;
 }
 
-export function removeUserFromTaskList(tasks: readonly Task[], removedUserId: string, nowIso: string = new Date().toISOString()): {
+export function canReturnTaskOnMemberDeletion(task: Task): boolean {
+  return task.status === 'todo' || task.status === 'in_progress' || task.status === 'in_review' || task.status === 'retainer';
+}
+
+export function removeUserFromTaskList(
+  tasks: readonly Task[], removedUserId: string, nowIso = new Date().toISOString(), returnActiveToPipeline = false
+): {
   keptTasks: Task[];
   updatedTasks: Task[];
   deletedTaskIds: string[];
@@ -325,6 +331,14 @@ export function removeUserFromTaskList(tasks: readonly Task[], removedUserId: st
     const remaining = assignees.filter(uid => uid !== removedUserId);
     if (remaining.length > 0) {
       const next: Task = { ...t, assigneeIds: remaining, userId: remaining[0], updatedAt: nowIso };
+      keptTasks.push(next);
+      updatedTasks.push(next);
+    } else if (returnActiveToPipeline && canReturnTaskOnMemberDeletion(t)) {
+      const timers = computeStatusTransitionTimers(t, 'pipeline', new Date(nowIso));
+      const next: Task = {
+        ...t, ...timers, status: 'pipeline', userId: undefined, assigneeIds: [],
+        dueDate: undefined, startDate: undefined, updatedAt: nowIso,
+      };
       keptTasks.push(next);
       updatedTasks.push(next);
     } else {

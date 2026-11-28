@@ -1,9 +1,31 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { motion, type HTMLMotionProps } from 'motion/react';
 
 const panels: HTMLElement[] = [];
+const backgroundElements = new Set<HTMLElement>();
 let lockedScrollX = 0;
 let lockedScrollY = 0;
+
+function isolateTopDialog() {
+  const background = new Set<HTMLElement>();
+  for (let node = panels.at(-1); node && node !== document.body; node = node.parentElement ?? undefined) {
+    for (const sibling of node.parentElement?.children ?? []) {
+      if (sibling !== node && sibling instanceof HTMLElement) background.add(sibling);
+    }
+  }
+  for (const element of backgroundElements) {
+    if (!background.has(element)) {
+      element.inert = false;
+      backgroundElements.delete(element);
+    }
+  }
+  for (const element of background) {
+    if (!element.inert) {
+      element.inert = true;
+      backgroundElements.add(element);
+    }
+  }
+}
 
 function canScrollInContainer(target: EventTarget | null, deltaY: number, deltaX: number): boolean {
   const topPanel = panels.at(-1);
@@ -38,14 +60,14 @@ function canScrollInContainer(target: EventTarget | null, deltaY: number, deltaX
 }
 
 const preventBackgroundWheel = (event: WheelEvent) => {
-  if (panels.length === 0) return;
+  if (panels.length === 0 || event.ctrlKey) return;
   if (!canScrollInContainer(event.target, event.deltaY, event.deltaX)) {
     event.preventDefault();
   }
 };
 
 const preventBackgroundTouchMove = (event: TouchEvent) => {
-  if (panels.length === 0) return;
+  if (panels.length === 0 || event.touches.length > 1) return;
   if (!canScrollInContainer(event.target, 0, 0)) {
     event.preventDefault();
   }
@@ -77,7 +99,7 @@ export function DialogPanel({ children, className = '', onClose, busy = false, .
   closeRef.current = onClose;
   busyRef.current = busy;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const panel = ref.current;
     if (!panel) return;
     const activeAtEffect = document.activeElement as HTMLElement | null;
@@ -96,15 +118,19 @@ export function DialogPanel({ children, className = '', onClose, busy = false, .
       window.addEventListener('scroll', holdWindowScroll, { passive: true });
     }
     panels.push(panel);
+    isolateTopDialog();
+    const isAvailable = (element: HTMLElement) =>
+      !element.matches(':disabled') && !element.closest('[inert], [aria-hidden="true"]') &&
+      element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible';
     const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>(
       'button:not([disabled]), details > summary:first-of-type, [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )).filter(element => element.getClientRects().length > 0 && !element.closest('[inert]'));
+    )).filter(element => element.tabIndex >= 0 && isAvailable(element));
     if (!panel.contains(document.activeElement)) {
       const items = focusable();
       const nonClose = items.filter(el => !el.getAttribute('aria-label')?.toLowerCase().includes('close'));
       const firstField = nonClose.find(el => el.matches('input, select, textarea'));
       const initialTarget =
-        panel.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ||
+        Array.from(panel.querySelectorAll<HTMLElement>('[autofocus], [data-autofocus]')).find(isAvailable) ||
         firstField ||
         nonClose[0] ||
         items[0] ||
@@ -112,7 +138,7 @@ export function DialogPanel({ children, className = '', onClose, busy = false, .
       initialTarget.focus({ preventScroll: true });
     }
     const keydown = (event: KeyboardEvent) => {
-      if (panels.at(-1) !== panel) return;
+      if (event.defaultPrevented || event.isComposing || panels.at(-1) !== panel) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -129,18 +155,22 @@ export function DialogPanel({ children, className = '', onClose, busy = false, .
     const focusin = (event: FocusEvent) => {
       if (panels.at(-1) === panel && !panel.contains(event.target as Node)) panel.focus({ preventScroll: true });
     };
-    document.addEventListener('keydown', keydown, true);
+    document.addEventListener('keydown', keydown);
     document.addEventListener('focusin', focusin);
     return () => {
-      document.removeEventListener('keydown', keydown, true);
+      document.removeEventListener('keydown', keydown);
       document.removeEventListener('focusin', focusin);
+      const wasTopmost = panels.at(-1) === panel;
       panels.splice(panels.indexOf(panel), 1);
+      isolateTopDialog();
       if (panels.length === 0) {
         window.removeEventListener('wheel', preventBackgroundWheel);
         window.removeEventListener('touchmove', preventBackgroundTouchMove);
         window.removeEventListener('scroll', holdWindowScroll);
       }
-      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+      if (wasTopmost && previousFocus?.isConnected && !previousFocus.closest('[inert]')) {
+        previousFocus.focus({ preventScroll: true });
+      }
     };
   }, []);
 

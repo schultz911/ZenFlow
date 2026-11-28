@@ -1,7 +1,7 @@
 import { DialogPanel } from './ui/DialogPanel';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useWorkspace } from '../context/DashboardContext';
+import { canReturnTaskOnMemberDeletion } from '../domain/taskTransitions';
 import { User, Task } from '../types';
 import { getUserTag, getTaskAssigneeIds, isTaskAssignedToUser } from '../utils/workload';
 import { AlertTriangle, Trash2, X, Loader2 } from 'lucide-react';
@@ -11,7 +11,7 @@ interface DeleteUserModalProps {
   tasks: Task[];
   isOpen: boolean;
   onClose: () => void;
-  onConfirmDelete: (userId: string) => Promise<void>;
+  onConfirmDelete: (userId: string, returnActiveToPipeline: boolean, expectedDeletedTaskIds: string[]) => Promise<void>;
 }
 
 export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
@@ -21,7 +21,6 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
   onClose,
   onConfirmDelete,
 }) => {
-  const { updateTask } = useWorkspace();
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [returnActiveToPipeline, setReturnActiveToPipeline] = useState(true);
@@ -40,7 +39,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
           shared++;
         } else {
           sole++;
-          if (t.status === 'todo' || t.status === 'in_progress' || t.status === 'in_review' || t.status === 'retainer') {
+          if (canReturnTaskOnMemberDeletion(t)) {
             soleActive.push(t);
           }
         }
@@ -68,23 +67,14 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
   const soleDeletedCount = returnActiveToPipeline ? soleCount - soleActiveTasks.length : soleCount;
 
   const handleDelete = async () => {
-    if (!user) return;
+    if (!user || isDeleting) return;
     setDeleteError(null);
     try {
       setIsDeleting(true);
-      if (returnActiveToPipeline && soleActiveTasks.length > 0) {
-        await Promise.all(
-          soleActiveTasks.map(t =>
-            updateTask(t.id, {
-              status: 'pipeline',
-              userId: undefined,
-              assigneeIds: [],
-              dueDate: undefined,
-            })
-          )
-        );
-      }
-      await onConfirmDelete(user.id);
+      const expectedDeletedTaskIds = userTasks.filter(task =>
+        getTaskAssigneeIds(task).length === 1 && !(returnActiveToPipeline && canReturnTaskOnMemberDeletion(task))
+      ).map(task => task.id);
+      await onConfirmDelete(user.id, returnActiveToPipeline, expectedDeletedTaskIds);
       setIsDeleting(false);
       onClose();
     } catch (err) {
@@ -180,8 +170,8 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
                     <Trash2 className="h-3.5 w-3.5 shrink-0" />
                     <span>Permanent Deletion Warning</span>
                   </p>
-                  <p>
-                    Deleting <strong>{user.name}</strong> will permanently erase their profile, delete{' '}
+                  <p className="wrap-anywhere">
+                    Deleting <strong><bdi>{user.name}</bdi></strong> will permanently erase their profile, delete{' '}
                     <strong className="tabular-nums">{soleDeletedCount}</strong> sole-assigned task{soleDeletedCount === 1 ? '' : 's'}
                     {returnActiveToPipeline && soleActiveTasks.length > 0 && (
                       <>
@@ -201,6 +191,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
                     <input
                       type="checkbox"
                       checked={returnActiveToPipeline}
+                      disabled={isDeleting}
                       onChange={e => setReturnActiveToPipeline(e.target.checked)}
                       className="mt-0.5 rounded border-[var(--border)] h-3.5 w-3.5 shrink-0"
                     />

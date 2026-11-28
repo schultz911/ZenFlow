@@ -73,6 +73,21 @@ try {
     assert.equal((await repo.getWebhookDb().collection('parent_tasks').doc('bundle').get()).exists, true);
     assert.equal((await repo.getWebhookDb().collection('tasks').doc(task.id).get()).exists, true);
 
+    const firestore = repo.getWebhookDb();
+    const member = firestore.collection('users').doc('member-delete-fixture');
+    const retained = fixtureTask('task-return-fixture', member.id);
+    const deleted = fixtureTask('task-delete-fixture', member.id);
+    const retainedRef = firestore.collection('tasks').doc(retained.id);
+    const deletedRef = firestore.collection('tasks').doc(deleted.id);
+    await Promise.all([member.set({ name: 'Delete fixture' }), retainedRef.set(retained), deletedRef.set(deleted)]);
+    await repo.saveMemberDeletion(member.id, [{ ...retained, userId: undefined, assigneeIds: [], status: 'pipeline' }], [deleted.id]);
+    assert.equal((await member.get()).exists, false);
+    assert.equal((await deletedRef.get()).exists, false);
+    const pipelineTask = (await retainedRef.get()).data();
+    assert.equal(pipelineTask?.status, 'pipeline');
+    assert.deepEqual(pipelineTask?.assigneeIds, []);
+    assert.equal(pipelineTask?.userId, undefined);
+
     repo.getTasks().push(task);
     assert.equal(await repo.captureAnalyticsSnapshot(new Date(at)), true);
     task.title = 'Edited later';

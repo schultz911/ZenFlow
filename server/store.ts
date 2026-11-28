@@ -49,6 +49,7 @@ export interface PersistenceAdapter {
   saveUser(user: User): Promise<void>;
   batchSaveUsers(users: User[]): Promise<void>;
   deleteUser(userId: string): Promise<void>;
+  saveMemberDeletion(userId: string, updatedTasks: Task[], deletedTaskIds: string[]): Promise<void>;
   saveTask(task: Task): Promise<void>;
   batchSaveTasks(tasks: Task[]): Promise<void>;
   deleteTask(taskId: string): Promise<void>;
@@ -367,6 +368,7 @@ export function createMemoryPersistenceAdapter(initial?: Partial<AppStore>): Per
     async saveUser() {},
     async batchSaveUsers() {},
     async deleteUser() {},
+    async saveMemberDeletion() {},
     async saveTask() {},
     async batchSaveTasks() {},
     async deleteTask() {},
@@ -697,6 +699,16 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
     saveUser: (user) => upsertDoc('users', user.id, user),
     batchSaveUsers: (users) => batchUpsertDocs('users', users.map(u => ({ id: u.id, data: u }))),
     deleteUser: (userId) => deleteDoc('users', userId),
+    async saveMemberDeletion(userId, updatedTasks, deletedTaskIds) {
+      if (!adminDb) await initFirestore();
+      if (!adminDb) return;
+      const batch = adminDb.batch();
+      const tasks = adminDb.collection('tasks');
+      batch.delete(adminDb.collection('users').doc(userId));
+      for (const task of updatedTasks) batch.set(tasks.doc(task.id), cleanDocData(task));
+      for (const id of deletedTaskIds) batch.delete(tasks.doc(id));
+      await batch.commit();
+    },
     saveTask: (task) => upsertDoc('tasks', task.id, task),
     batchSaveTasks: (tasks) => batchUpsertDocs('tasks', tasks.map(t => ({ id: t.id, data: t }))),
     deleteTask: (taskId) => deleteDoc('tasks', taskId),
@@ -1047,6 +1059,8 @@ export function createWorkspaceRepository(adapter: PersistenceAdapter) {
     saveUser: (user: User) => adapter.saveUser(user),
     batchSaveUsers: (users: User[]) => adapter.batchSaveUsers(users),
     deleteUser: (userId: string) => adapter.deleteUser(userId),
+    saveMemberDeletion: (userId: string, updatedTasks: Task[], deletedTaskIds: string[]) =>
+      adapter.saveMemberDeletion(userId, updatedTasks, deletedTaskIds),
     saveTask: (task: Task) => adapter.saveTask(task),
     batchSaveTasks: (tasks: Task[]) => adapter.batchSaveTasks(tasks),
     deleteTask: (taskId: string) => adapter.deleteTask(taskId),

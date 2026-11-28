@@ -263,7 +263,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
               : 'text-[var(--text-primary)] hover:text-[#1d4ed8] dark:hover:text-blue-400'
               }`}
           >
-            <span className="break-words">{task.title}</span>
+            <bdi className="min-w-0 wrap-anywhere">{task.title}</bdi>
           </button>
         </h5>
 
@@ -346,8 +346,8 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 }}
                 aria-label={
                   assigneeCount > 1
-                    ? `Adjust billable duration for ${task.title} (${formatBillableHours(sharedBillableMs)} share of ${formatBillableHours(billableMs)} total)`
-                    : `Adjust billable duration for ${task.title} (${formatBillableHours(sharedBillableMs)})`
+                    ? `${formatBillableHours(sharedBillableMs)} share of ${formatBillableHours(billableMs)} total. Adjust billable duration for ${task.title}`
+                    : `${formatBillableHours(sharedBillableMs)}. Adjust billable duration for ${task.title}`
                 }
                 title={
                   assigneeCount > 1
@@ -390,7 +390,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 e.stopPropagation();
                 onAdjustBillableHours?.(task);
               }}
-              aria-label={`Log billable hours for ${task.title}`}
+              aria-label={`0h. Log billable hours for ${task.title}`}
               title="Click to log billable hours"
               className="mobile-tap-square sm:!min-w-0 sm:min-h-0 -my-2.5 sm:my-0 inline-flex items-center justify-center shrink-0 cursor-pointer group/timer"
             >
