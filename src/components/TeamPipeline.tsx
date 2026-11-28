@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { useAuth, useWorkspace } from '../context/DashboardContext';
+import { ClientRejectedError } from '../lib/api';
 import { Task, User, RoleFilter } from '../types';
 import { formatDateOnly, getCognitiveLoadLabel, getDaysRemaining, getTaskAssigneeIds, getTaskBillableMs, formatBillableHours } from '../utils/workload';
 import { handleRovingMenuKeyDown, useAnchoredPopover } from '../hooks/useAnchoredPopover';
@@ -63,7 +64,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
     canCreatePipelineTask,
     canAssignTask,
   } = useAuth();
-  const { updateTask } = useWorkspace();
+  const { tasks: workspaceTasks, updateTask } = useWorkspace();
 
   const [filterMode, setFilterMode] = useState<'all' | 'unassigned' | 'assigned'>('all');
   const scrollRowRef = useRef<HTMLDivElement>(null);
@@ -93,6 +94,8 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
       : { first, last, hasPrevious });
   }, []);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [moveError, setMoveError] = useState<{ message: string; retryTaskId?: string } | null>(null);
+  const movePending = useRef(false);
   const [mobileMenuTask, setMobileMenuTask] = useState<Task | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMenuPopRef = useRef<HTMLDivElement>(null);
@@ -280,7 +283,38 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
     }
   };
 
-  const handleDrop = async (e: React.DragEvent) => {
+  const moveToPipeline = async (taskId: string) => {
+    if (movePending.current) return;
+    const task = workspaceTasks.find(item => item.id === taskId);
+    if (!task) {
+      setMoveError({ message: 'This task is no longer on the board. Check the current tasks before moving work.' });
+      return;
+    }
+    setMoveError(null);
+    if (task.status === 'pipeline') return;
+    movePending.current = true;
+    try {
+      await updateTask(taskId, {
+        status: 'pipeline',
+        team: task.team || (roleFilter === 'all' ? 'content' : roleFilter),
+      });
+    } catch (error) {
+      const reason = error instanceof ClientRejectedError ? error : null;
+      const nextStep = reason?.status === 429 ? 'Wait a moment, then retry.'
+        : reason?.status === 401 ? 'Sign in again before moving the task.'
+        : reason?.status === 403 ? 'Ask a lead with permission to move it.'
+        : reason?.status === 404 || reason?.status === 409 ? 'Check the task’s current status on the board before moving it again.'
+        : 'Open the task to check its details before moving it again.';
+      setMoveError({
+        message: `Couldn’t move “${task.title}” to Pipeline. ${reason ? `${reason.message.replace(/[.!?]+$/, '')}. ` : ''}${nextStep}`,
+        retryTaskId: reason?.status === 429 ? taskId : undefined,
+      });
+    } finally {
+      movePending.current = false;
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragOver(false);
@@ -300,15 +334,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
       taskId = e.dataTransfer.getData('text/plain').trim();
     }
 
-    if (taskId) {
-      const existing = tasks.find(t => t.id === taskId);
-      if (existing) {
-        await updateTask(taskId, {
-          status: 'pipeline',
-          team: existing.team || (roleFilter === 'all' ? 'content' : roleFilter),
-        });
-      }
-    }
+    if (tasks.some(task => task.id === taskId)) void moveToPipeline(taskId);
   };
 
   const DisciplineIcon = roleFilter === 'all' ? Inbox : (DISCIPLINE_ICONS[roleFilter] || Inbox);
@@ -438,6 +464,20 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
           </button>
         </div>
       </div>
+
+      {moveError && (
+        <div className="callout callout-danger mx-3 my-2 flex flex-wrap items-center gap-2">
+          <p role="alert" className="min-w-0 flex-1 wrap-anywhere">{moveError.message}</p>
+          {moveError.retryTaskId && (
+            <button type="button" className="button-secondary" onClick={() => {
+              collapseButtonRef.current?.focus({ preventScroll: true });
+              if (moveError.retryTaskId) void moveToPipeline(moveError.retryTaskId);
+            }}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Horizontal Scrollable Swimlane-Style Cards Strip */}
       {!isCollapsed && (
@@ -672,7 +712,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
 
                     {/* Card Footer: Deadline, Priority Flag & Assign CTA */}
                     <div className="mt-2 pt-1.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                         <span
                           title={task.dueDate ? `Target Deadline: ${formatDateOnly(task.dueDate)}` : 'No deadline set'}
                           className={`inline-flex items-center gap-1 text-[11px] leading-none tabular-nums ${
@@ -720,14 +760,14 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                           aria-label={canAssignTask ? `Reassign ${task.title}, currently assigned to ${assignee.name}` : undefined}
                           onClick={() => openAssignment(task)}
                           title={canAssignTask ? 'Click to reassign, adjust estimate, or move to To Do' : `Assigned to ${assignee.name}`}
-                          className={`mobile-tap-control sm:min-h-6 flex items-center gap-1 text-[11px] font-semibold transition-colors ${
+                          className={`mobile-tap-control sm:min-h-6 flex min-w-0 items-center gap-1 text-left text-[11px] leading-tight font-semibold transition-colors ${
                             canAssignTask
                               ? 'text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer'
                               : 'text-[var(--text-primary)] cursor-default'
                           }`}
                         >
                           <span className="h-1.5 w-1.5 rounded-full bg-[#1d4ed8] dark:bg-blue-400 shrink-0" />
-                          <span className="truncate max-w-[100px]">
+                          <span className="min-w-0 whitespace-normal wrap-anywhere">
                             {assigneeIds.length > 1 ? `${assignee.name} +${assigneeIds.length - 1}` : assignee.name}
                           </span>
                         </button>

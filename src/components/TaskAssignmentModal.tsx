@@ -477,9 +477,10 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                             <button
                               key={h}
                               type="button"
+                              aria-pressed={estimatedHours.trim() !== '' && Number(estimatedHours) === h}
                               onClick={() => setEstimatedHours(String(h))}
                               className={`mobile-tap-control sm:min-h-[28px] flex-1 py-1 rounded-[5px] border text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                                estimatedHours === String(h)
+                                Number(estimatedHours) === h
                                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300'
                                   : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}

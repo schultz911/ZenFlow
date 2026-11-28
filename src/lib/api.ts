@@ -13,6 +13,13 @@ export function getRateLimitRetryMs(response: Response): number {
 
 export class UnregisteredMemberError extends Error {}
 
+export class ClientRejectedError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ClientRejectedError';
+  }
+}
+
 export class ApiSessionRateLimitError extends Error {
   constructor(readonly retryAfterMs: number) {
     super('Google session exchange was rate limited');

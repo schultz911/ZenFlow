@@ -220,7 +220,20 @@ try {
     assert.equal(await efficiency.getAttribute('aria-valuenow'), '167');
     assert.equal(await efficiency.getAttribute('aria-valuemax'), '200');
     assert.match(await efficiency.getAttribute('aria-describedby') ?? '', /\S/);
+    const cdp = await context.newCDPSession(page);
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '[role="meter"][aria-label="Workspace efficiency"]' });
+    const { nodes: [meter] } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+    assert.equal(meter.role?.value, 'meter');
+    assert.equal(meter.value?.value, 167);
+    assert.equal(meter.properties?.find(property => property.name === 'valuemax')?.value.value, 200);
+    assert.equal(meter.description?.value, '167 percent. 100 percent is on estimate. Scale maximum 200 percent.');
+    await cdp.detach();
     await analytics.getByText('200%', { exact: true }).waitFor();
+    const workloadRanking = analytics.getByText('Members with Highest Workload Scores & Top Projects', { exact: true }).locator('..');
+    assert.match(await workloadRanking.innerText(), /Ava Writer[\s\S]*Kiran S/);
+    assert.equal(await workloadRanking.getByText('0 points', { exact: true }).count(), 0);
+    assert.equal(await workloadRanking.getByText('Mia Designer', { exact: true }).count(), 0);
     await analytics.getByLabel('Analytics scope').selectOption('user');
     await analytics.getByLabel('Analytics member').selectOption('u-content');
     await analytics.getByText(/5h est\. \/ 3h billable · 2h under estimate/).waitFor();
@@ -236,6 +249,7 @@ try {
     await page.getByLabel('Analytics start date').fill('2026-01-09');
     await page.getByText('Locked snapshot · 2026-01-09').waitFor({ state: 'visible' });
     await page.getByText('Cumulative metrics as of 2026-01-09.').waitFor({ state: 'visible' });
+    await workloadRanking.getByText('No members have active load.', { exact: true }).waitFor();
     await analytics.getByRole('button', { name: /^Close$/i }).click();
     await analytics.waitFor({ state: 'detached' });
 
@@ -761,6 +775,87 @@ try {
     await context.close();
   }
 
+  // Laptop Analytics handoff, rejected Pipeline drops, and Accounts ownership.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    attachErrorListeners(page, 'laptop-board-recovery');
+    await page.goto(`${PREVIEW_URL}?pipelineMove=403`, { waitUntil: 'networkidle' });
+    const workFilter = page.getByRole('checkbox', { name: 'Members with work' });
+    const search = page.getByRole('textbox', { name: /Search tasks, members/ });
+    const member = page.locator('#swimlane-u-design');
+    await workFilter.check();
+    await search.fill('Partner Summit');
+    const searchSummary = page.getByText(/Results for “Partner Summit”/);
+    await searchSummary.waitFor();
+    await member.waitFor({ state: 'hidden' });
+    const analyticsButton = page.getByRole('button', { name: 'View Analytics' });
+    await analyticsButton.press('Enter');
+    const analytics = page.getByRole('dialog', { name: 'Workspace analytics' });
+    const results = analytics.getByRole('region', { name: 'Analytics results' });
+    const fade = analytics.locator('[data-analytics-scroll-fade]');
+    await fade.waitFor();
+    await results.press('End');
+    await fade.waitFor({ state: 'hidden' });
+    assert.ok(await results.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop <= 1));
+    assert.ok(await analytics.getByRole('button', { name: 'Close', exact: true }).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await results.press('Home');
+    await fade.waitFor();
+    await analytics.getByText(/Underutilized Employees/).click();
+    await analytics.getByRole('button', { name: 'Mia Designer', exact: true }).press('Enter');
+    await page.waitForFunction(() => document.activeElement?.id === 'swimlane-u-design');
+    assert.equal(await search.inputValue(), 'Partner Summit');
+    assert.equal(await workFilter.isChecked(), true);
+    await page.getByText(/Shown from Analytics until/).waitFor();
+    await page.getByRole('button', { name: 'Clear workspace search' }).press('Enter');
+    await searchSummary.waitFor({ state: 'hidden' });
+    await page.getByText(/Shown from Analytics until/).waitFor({ state: 'hidden' });
+    await member.waitFor({ state: 'hidden' });
+    await workFilter.uncheck();
+
+    const pipeline = page.getByRole('region', { name: 'Team Pipeline', exact: true });
+    const source = page.locator('#task-card-cd-1-t-kiran-2');
+    const dropIntoPipeline = async () => {
+      const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+      try {
+        await source.dispatchEvent('dragstart', { dataTransfer });
+        await pipeline.dispatchEvent('drop', { dataTransfer });
+        await source.dispatchEvent('dragend', { dataTransfer });
+      } finally {
+        await dataTransfer.dispose();
+      }
+    };
+    await dropIntoPipeline();
+    const moveAlert = pipeline.getByRole('alert');
+    await moveAlert.waitFor();
+    assert.match(await moveAlert.innerText(), /Couldn’t move.*Partner Summit.*Ask a lead with permission/);
+    assert.equal(await pipeline.getByRole('button', { name: 'Retry', exact: true }).count(), 0);
+    await source.waitFor();
+
+    await page.goto(`${PREVIEW_URL}?pipelineMove=429`, { waitUntil: 'networkidle' });
+    await dropIntoPipeline();
+    await moveAlert.waitFor();
+    assert.match(await moveAlert.innerText(), /Too many requests.*then retry/);
+    await pipeline.getByRole('button', { name: 'Retry', exact: true }).press('Enter');
+    await pipeline.locator('[data-pipeline-task="t-kiran-2"]').waitFor();
+    await source.waitFor({ state: 'hidden' });
+
+    for (const theme of ['light', 'dark']) {
+      await page.goto(`${PREVIEW_URL}?role=accounts&ownership=long-name&theme=${theme}`, { waitUntil: 'networkidle' });
+      const owner = page.locator('[data-pipeline-task="t-pipe-content"]')
+        .getByText('Ava Alexandra Writer With an Unusually Long Display Name', { exact: true });
+      await owner.waitFor();
+      assert.ok(await owner.evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const status = element.closest('button')?.previousElementSibling;
+        return range.getClientRects().length > 1 && element.scrollWidth <= element.clientWidth &&
+          Boolean(status && status.getBoundingClientRect().right < element.getBoundingClientRect().left);
+      }), 'The complete owner label should wrap within the card');
+    }
+    await context.close();
+  }
+
   // Specialist queue: all tasks remain accessible and board safeguards apply.
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -847,6 +942,10 @@ try {
       const originScrollLeft = await cards.evaluate(row => row.scrollLeft);
       await trigger.press('Enter');
       if (index === 0) {
+        const preset = assignment.getByRole('button', { name: '8h', exact: true });
+        assert.equal(await preset.getAttribute('aria-pressed'), 'false');
+        await preset.press('Space');
+        assert.match(await preset.ariaSnapshot(), /button "8h" \[pressed\]/);
         const help = assignment.getByRole('button', { name: 'About assignment load points' });
         await help.press('Enter');
         assert.match(await help.ariaSnapshot(), /expanded/);

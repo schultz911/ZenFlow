@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ClickupMember, ClickupSpace, ClickupWebhookStatus, Task, User } from '../../src/types';
 import { applyOptimisticTaskUpdate } from '../../src/domain/taskTransitions';
+import { ClientRejectedError } from '../../src/lib/api';
 
 const dayIso = (offsetDays: number) => {
   const d = new Date();
@@ -38,6 +39,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const largerFixture = params.get('fixture') === 'large';
   const [rejectNextBrief, setRejectNextBrief] = useState(params.get('brief') === 'fail-once');
   const [rejectNextAssignment, setRejectNextAssignment] = useState(params.get('assignment') === 'fail-once');
+  const [pipelineMoveRejection, setPipelineMoveRejection] = useState(Number(params.get('pipelineMove')));
   const [users, setUsers] = useState<User[]>(() => largerFixture ? [
     ...fixtureUsers,
     ...Array.from({ length: 12 }, (_, i): User => ({
@@ -46,7 +48,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       name: `Campaign Team Member ${i} With a Long Display Name`,
       email: `fixture-${i}@example.com`,
     })),
-  ] : fixtureUsers);
+  ] : params.get('ownership') === 'long-name' ? fixtureUsers.map(user =>
+    user.id === 'u-content' ? { ...user, name: 'Ava Alexandra Writer With an Unusually Long Display Name' } : user
+  ) : fixtureUsers);
   const [tasks, setTasks] = useState<Task[]>(() => largerFixture ? [
     ...fixtureTasks,
     ...Array.from({ length: 10 }, (_, i): Task => ({
@@ -57,7 +61,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       client: 'International Campaign Client With a Long Name',
       project: 'A Long Project Name for a Multi-Discipline Campaign',
     })),
-  ] : fixtureTasks);
+  ] : params.get('ownership') === 'long-name' ? fixtureTasks.map(task =>
+    task.id === 't-pipe-content' ? { ...task, userId: 'u-content', assigneeIds: ['u-content'] } : task
+  ) : fixtureTasks);
   const [activeRoleTab, setActiveRoleTab] = useState<'all' | 'content' | 'design'>('all');
   const [activeBoardId, setActiveBoardId] = useState<string>('all');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -255,6 +261,13 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return created;
     },
     updateTask: async (id: string, updates: any) => {
+      if (pipelineMoveRejection && updates.status === 'pipeline') {
+        setPipelineMoveRejection(0);
+        throw new ClientRejectedError(
+          pipelineMoveRejection === 403 ? 'You do not have permission to move this task' : 'Too many requests',
+          pipelineMoveRejection,
+        );
+      }
       if (rejectNextAssignment && updates.status === 'todo' && updates.assigneeIds?.length) {
         setRejectNextAssignment(false);
         throw Object.assign(new Error('Preview assignment rejected'), { status: 400 });

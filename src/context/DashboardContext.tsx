@@ -1,4 +1,4 @@
-import { apiFetch as fetch, clearApiSession, getApiMemberId, UnregisteredMemberError } from '../lib/api';
+import { apiFetch as fetch, clearApiSession, getApiMemberId, ClientRejectedError, UnregisteredMemberError } from '../lib/api';
 import { reconcileSnapshot } from '../lib/reconcile';
 import {
   enqueueMutation,
@@ -27,14 +27,6 @@ import { ClickUpProvider, useClickUp, type ClickUpContextValue } from './ClickUp
 
 export { useClickUp, type ClickUpContextValue };
 
-export class ClientRejectedError extends Error {
-  readonly status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = 'ClientRejectedError';
-    this.status = status;
-  }
-}
 import { compareTasksByDeadline, formatBillableHours, getTaskBillableMs, getTaskAssigneeIds } from '../utils/workload';
 import { signInWithGoogle, signOutFirebase, onFirebaseAuthStateChanged, getFirebaseAuth } from '../lib/firebase';
 import {

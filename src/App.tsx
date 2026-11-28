@@ -95,6 +95,7 @@ function DashboardContent() {
   const [assignmentPresetUserId, setAssignmentPresetUserId] = useState<string | undefined>(undefined);
   const assignmentFromPipeline = useRef(false);
   const [membersWithWork, setMembersWithWork] = useState(false);
+  const [analyticsMemberJump, setAnalyticsMemberJump] = useState<{ memberId: string } | null>(null);
   const workspaceScrollRef = useRef<HTMLDivElement>(null);
   const sectionJump = useRef<{ id: string; scrollTop: number } | null>(null);
   const [currentSection, setCurrentSection] = useState<string>(WORKSPACE_SECTIONS[0].id);
@@ -177,6 +178,20 @@ function DashboardContent() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    setAnalyticsMemberJump(null);
+  }, [currentUser?.id, activeBoardId, activeRoleTab, membersWithWork, searchQuery]);
+
+  useEffect(() => {
+    if (!analyticsMemberJump) return;
+    const frame = requestAnimationFrame(() => {
+      const lane = document.getElementById(`swimlane-${analyticsMemberJump.memberId}`);
+      lane?.focus({ preventScroll: true });
+      lane?.parentElement?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [analyticsMemberJump]);
 
   // User workspace ordering with persistent localStorage storage
   const [customUserOrder, setCustomUserOrder] = useState<string[]>(() => {
@@ -384,6 +399,14 @@ function DashboardContent() {
   const memberHasVisibleWork = (userId: string) => tasksByUserId.get(userId)?.some(
     task => task.status !== 'pipeline' && task.status !== 'archived'
   ) ?? false;
+  const jumpedMember = analyticsMemberJump && users.find(user => user.id === analyticsMemberJump.memberId);
+  const hasNormalLane = jumpedMember && roleFilteredUsers.some(user => user.id === jumpedMember.id);
+  const revealedMember = jumpedMember && (
+    !hasNormalLane || (membersWithWork && !memberHasVisibleWork(jumpedMember.id))
+  ) ? jumpedMember : null;
+  const laneUsers = revealedMember && !hasNormalLane
+    ? [...roleFilteredUsers, revealedMember]
+    : roleFilteredUsers;
 
   const priorityMembers = useMemo(() => roleFilteredUsers.map(user => ({
     user, score: quickWorkloadScore(allTasksByUserId.get(user.id) || []),
@@ -763,7 +786,7 @@ function DashboardContent() {
         </a>
         {currentUser && (
           <nav className="workspace-jump-bar" aria-label="Workspace sections">
-            {WORKSPACE_SECTIONS.filter(({ id }) => id !== 'member-lanes' || roleFilteredUsers.length > 0).map(({ id, label }) => (
+            {WORKSPACE_SECTIONS.filter(({ id }) => id !== 'member-lanes' || laneUsers.length > 0).map(({ id, label }) => (
               <a key={id} href={`#${id}`} aria-current={currentSection === id ? 'location' : undefined}
                 onClick={event => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -995,7 +1018,7 @@ function DashboardContent() {
           />
 
           {/* User Swimlanes List */}
-          {roleFilteredUsers.length === 0 && (!searchQuery.trim() || matchingPipelineCount === 0) ? (
+          {laneUsers.length === 0 && (!searchQuery.trim() || matchingPipelineCount === 0) ? (
             <div className="ledger-frame flex flex-col items-center justify-center p-12 text-center">
               <div className="flex h-10 w-10 items-center justify-center rounded-[7px] bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-secondary)] mb-3">
                 {searchQuery.trim() ? (
@@ -1039,7 +1062,7 @@ function DashboardContent() {
                 </button>
               )}
             </div>
-          ) : roleFilteredUsers.length > 0 ? (
+          ) : laneUsers.length > 0 ? (
             <section id="member-lanes" aria-label="Member lanes" tabIndex={-1} className="space-y-4 scroll-mt-28">
               <div className="hidden items-center justify-between gap-3 sm:flex">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">Member lanes</h2>
@@ -1050,23 +1073,25 @@ function DashboardContent() {
                   </label>
                 </div>
               </div>
-              {membersWithWork && !roleFilteredUsers.some(user => memberHasVisibleWork(user.id)) && (
+              {membersWithWork && !revealedMember && !roleFilteredUsers.some(user => memberHasVisibleWork(user.id)) && (
                 <p className="hidden py-3 text-xs text-[var(--text-secondary)] sm:block">No members have work in the current view.</p>
               )}
               <div className="flex justify-start sm:hidden">
                 <a href="#pipeline-shortcut" className="button-secondary text-xs">Back to Pipeline</a>
               </div>
-              {roleFilteredUsers.map((user, index) => {
+              {laneUsers.map((user, index) => {
+                const isRevealed = user.id === revealedMember?.id;
                 const isCurrent = currentUser?.id === user.id;
                 const hasPinnedTop = roleFilteredUsers[0]?.id === currentUser?.id;
-                const canMoveUp = !isCurrent && (hasPinnedTop ? index > 1 : index > 0);
-                const canMoveDown = !isCurrent && index < roleFilteredUsers.length - 1;
+                const canMoveUp = !isRevealed && !isCurrent && (hasPinnedTop ? index > 1 : index > 0);
+                const canMoveDown = !isRevealed && !isCurrent && index < roleFilteredUsers.length - 1;
 
                 return (
-                  <div key={user.id} className={membersWithWork && !memberHasVisibleWork(user.id) ? 'sm:hidden' : undefined}>
+                  <div key={user.id} className={`scroll-mt-16 ${!isRevealed && membersWithWork && !memberHasVisibleWork(user.id) ? 'sm:hidden' : ''}`}>
+                    {isRevealed && <p className="mb-1 text-xs text-[var(--text-secondary)]">Shown from Analytics until you change a board filter or search.</p>}
                     <Swimlane
                       user={user}
-                      tasks={tasksByUserId.get(user.id) || EMPTY_TASKS}
+                      tasks={(isRevealed ? allTasksByUserId : tasksByUserId).get(user.id) || EMPTY_TASKS}
                       metricTasks={allTasksByUserId.get(user.id) || EMPTY_TASKS}
                       activeDragInfo={activeDragInfo}
                       onDragTaskStart={handleDragTaskStart}
@@ -1150,24 +1175,7 @@ function DashboardContent() {
         <AnalyticsModal
           isOpen={analyticsModalOpen}
           onClose={() => setAnalyticsModalOpen(false)}
-          onJumpToMember={member => {
-            if (member.role === 'content' || member.role === 'design') {
-              setActiveRoleTab(member.role);
-            } else {
-              setActiveRoleTab('all');
-            }
-            if (activeBoardId !== 'all') {
-              const belongsToBoard =
-                member.id === activeBoardId || member.creativeDirectorId === activeBoardId;
-              if (!belongsToBoard) {
-                setActiveBoardId('all');
-              }
-            }
-            requestAnimationFrame(() => {
-              const el = document.getElementById(`swimlane-${member.id}`);
-              el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            });
-          }}
+          onJumpToMember={member => setAnalyticsMemberJump({ memberId: member.id })}
         />
 
         <EditUserModal

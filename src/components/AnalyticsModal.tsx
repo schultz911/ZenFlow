@@ -2,7 +2,7 @@ import { MetricHelp, efficiencyHelp, utilizationHelp } from './MetricHelp';
 import { EfficiencyDetail } from './ui/EfficiencyDetail';
 import { MetricBar } from './ui/MetricBar';
 import { DialogPanel } from './ui/DialogPanel';
-import React, { useState, useMemo, useEffect, useId } from 'react';
+import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { useWorkspace } from '../context/DashboardContext';
 import { User, Task, AnalyticsScope, AnalyticsTimeframe, AnalyticsSnapshot } from '../types';
@@ -80,6 +80,22 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const workspace = useWorkspace();
   const { fetchAnalyticsSnapshot } = workspace;
   const { date: today } = getAnalyticsClock();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+
+  const updateScrollCue = () => {
+    const scroll = scrollRef.current;
+    if (scroll) setHasMoreBelow(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop > 1);
+  };
+
+  useEffect(() => {
+    if (!isOpen || !scrollRef.current || !contentRef.current) return;
+    const observer = new ResizeObserver(updateScrollCue);
+    observer.observe(scrollRef.current);
+    observer.observe(contentRef.current);
+    return () => observer.disconnect();
+  }, [isOpen]);
 
   // Active time frame & calendar state
   const [timeframe, setTimeframe] = useState<AnalyticsTimeframe>('today');
@@ -530,7 +546,10 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
     }
 
     // General or delivery unit view: highest workload members with top projects
-    const topMembers = Array.from(userScores.values()).sort((a, b) => b.score - a.score);
+    const topMembers = Array.from(userScores.values())
+      .filter(member => member.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 6);
 
     return {
       mode: 'members_with_projects',
@@ -738,7 +757,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
           </div>
 
           {/* Modal Scrollable Content */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-[var(--canvas)] space-y-4">
+          <div ref={scrollRef} onScroll={updateScrollCue} role="region" aria-label="Analytics results" tabIndex={0}
+            className="min-h-0 flex-1 overflow-y-auto bg-[var(--canvas)] focus-visible:outline-offset-[-2px]">
+            <div ref={contentRef} className="p-4 sm:p-5 space-y-4">
             {unavailable ? (
               <div className="ledger-frame p-8 text-center space-y-3">
                 <p role="status" className="text-xs font-medium text-[var(--text-secondary)]">{unavailable}</p>
@@ -1329,7 +1350,14 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                       Members with Highest Workload Scores &amp; Top Projects
                     </div>
                     {(() => {
-                      const topMembers = pressureMetrics.topMembers?.slice(0, 6) || [];
+                      const topMembers = pressureMetrics.topMembers ?? [];
+                      if (topMembers.length === 0) {
+                        return (
+                          <p className="border-t border-[var(--border-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+                            No members have active load.
+                          </p>
+                        );
+                      }
                       return (
                         <div
                           className={`grid grid-cols-1 border-t border-[var(--border-subtle)] ${
@@ -1449,8 +1477,13 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
             </section>
 
             </>}
+            </div>
           </div>
-          <div className="dialog-footer">
+          <div className="dialog-footer relative">
+            {hasMoreBelow && (
+              <div aria-hidden="true" data-analytics-scroll-fade
+                className="pointer-events-none absolute inset-x-0 bottom-full h-5 bg-linear-to-t from-[var(--canvas)] to-transparent forced-colors:hidden" />
+            )}
             <button
               type="button"
               onClick={onClose}
