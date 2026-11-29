@@ -23,6 +23,8 @@ import {
   MoreHorizontal,
   Flag,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 
 interface TaskCardProps {
@@ -33,7 +35,10 @@ interface TaskCardProps {
   onUpdateTitle?: (taskId: string, newTitle: string) => void;
   onDelete: (taskId: string) => void;
   onMoveStatus: (taskId: string, newStatus: TaskStatus) => void;
-  onReschedule?: (taskId: string, newDueDate: string | undefined) => void;
+  onReorder?: (direction: -1 | 1) => void;
+  canReorderEarlier?: boolean;
+  canReorderLater?: boolean;
+  onReschedule?: (taskId: string, newDueDate: string | undefined) => void | Promise<void>;
   onAdjustBillableHours?: (task: Task) => void;
   onDragStart?: (task: Task) => void;
   onDragEnd?: () => void;
@@ -51,6 +56,9 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
   onEdit,
   onDelete,
   onMoveStatus,
+  onReorder,
+  canReorderEarlier = false,
+  canReorderLater = false,
   onReschedule,
   onAdjustBillableHours,
   onDragStart,
@@ -71,10 +79,15 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
   const [isDragging, setIsDragging] = useState(false);
   const [showSnoozeFlyout, setShowSnoozeFlyout] = useState(false);
   const [customDateDraft, setCustomDateDraft] = useState(task.dueDate || '');
+  const [rescheduleError, setRescheduleError] = useState('');
+  const [reschedulePending, setReschedulePending] = useState(false);
+  const reschedulePendingRef = useRef(false);
   const snoozeRef = useRef<HTMLDivElement>(null);
   const snoozeTriggerRef = useRef<HTMLButtonElement>(null);
   const flyoutMenuRef = useRef<HTMLDivElement>(null);
-  const closeSnoozeFlyout = useCallback(() => setShowSnoozeFlyout(false), []);
+  const closeSnoozeFlyout = useCallback(() => {
+    if (!reschedulePendingRef.current) setShowSnoozeFlyout(false);
+  }, []);
   const { position: flyoutPosition } = useAnchoredPopover({
     isOpen: showSnoozeFlyout && task.status !== 'done' && task.status !== 'archived',
     triggerRef: snoozeTriggerRef,
@@ -87,12 +100,13 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
     dismissOnOutOfView: true,
   });
 
-  // Synchronize draft date when flyout opens or task dueDate updates
+  // Keep a failed in-flight edit intact even if an optimistic update rolls back.
   useEffect(() => {
     if (showSnoozeFlyout) {
       setCustomDateDraft(task.dueDate || '');
+      setRescheduleError('');
     }
-  }, [showSnoozeFlyout, task.dueDate]);
+  }, [showSnoozeFlyout]);
 
   // Portaled mobile card overflow menu state
   const [cardMenu, setCardMenu] = useState<'actions' | 'move' | null>(null);
@@ -180,16 +194,31 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
     };
   }, [showSnoozeFlyout]);
 
+  useEffect(() => {
+    if (!reschedulePending && rescheduleError) {
+      flyoutMenuRef.current?.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+    }
+  }, [reschedulePending, rescheduleError]);
+
   const isDoneOrArchived = task.status === 'done' || task.status === 'archived';
   const pillInfo = getDuePillInfo(task.dueDate);
   const cognitiveLabel = getCognitiveLoadLabel(task.cognitiveLoad, userRole);
 
-  const handleApplyDate = (newDueDate: string) => {
-    setShowSnoozeFlyout(false);
-    if (onReschedule) {
-      onReschedule(task.id, newDueDate);
-    } else {
-      onEdit({ ...task, dueDate: newDueDate });
+  const handleApplyDate = async (newDueDate: string) => {
+    if (reschedulePendingRef.current) return;
+    reschedulePendingRef.current = true;
+    setReschedulePending(true);
+    setRescheduleError('');
+    try {
+      if (onReschedule) await onReschedule(task.id, newDueDate);
+      else onEdit({ ...task, dueDate: newDueDate });
+      setShowSnoozeFlyout(false);
+      snoozeTriggerRef.current?.focus({ preventScroll: true });
+    } catch {
+      setRescheduleError('Could not update the deadline. Try again.');
+    } finally {
+      reschedulePendingRef.current = false;
+      setReschedulePending(false);
     }
   };
 
@@ -289,10 +318,10 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 rounded-full shrink-0 ${task.cognitiveLoad === 'high'
-                ? 'bg-red-600 dark:bg-red-400'
+                ? 'bg-[var(--danger-indicator)]'
                 : task.cognitiveLoad === 'medium'
-                  ? 'bg-amber-600 dark:bg-amber-400'
-                  : 'bg-emerald-600 dark:bg-emerald-400'
+                  ? 'bg-[var(--warning-indicator)]'
+                  : 'bg-[var(--success-indicator)]'
                 }`}
             />
             <span
@@ -358,11 +387,11 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
               >
                 <span
                   className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums select-none transition-colors ${task.status === 'in_progress'
-                    ? 'bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 group-hover/timer:bg-blue-100 dark:group-hover/timer:bg-blue-500/25'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] group-hover/timer:bg-blue-100 dark:group-hover/timer:bg-blue-500/25'
                     : 'text-[var(--text-secondary)] group-hover/timer:bg-[var(--surface-subtle)] group-hover/timer:text-[var(--text-primary)]'
                     }`}
                 >
-                  <Timer className={`h-2.5 w-2.5 ${task.status === 'in_progress' ? 'text-[#1d4ed8] dark:text-blue-400' : 'text-[var(--text-muted)] group-hover/timer:text-[#1d4ed8]'}`} />
+                  <Timer className={`h-2.5 w-2.5 ${task.status === 'in_progress' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)] group-hover/timer:text-[#1d4ed8]'}`} />
                   <span>{formatBillableHours(sharedBillableMs)}</span>
                 </span>
               </button>
@@ -375,11 +404,11 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 }
                 className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums select-none shrink-0 ${
                   task.status === 'in_progress'
-                    ? 'bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                <Timer className={`h-2.5 w-2.5 ${task.status === 'in_progress' ? 'text-[#1d4ed8] dark:text-blue-400' : 'text-[var(--text-secondary)]'}`} />
+                <Timer className={`h-2.5 w-2.5 ${task.status === 'in_progress' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-secondary)]'}`} />
                 <span>{formatBillableHours(sharedBillableMs)}</span>
               </span>
             )
@@ -478,6 +507,20 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                       <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                       <span>Move</span>
                     </button>
+                    {onReorder && canReorderEarlier && (
+                      <button type="button" role="menuitem" className="menu-item cursor-pointer" onClick={() => {
+                        setCardMenu(null);
+                        mobileCardMenuBtnRef.current?.focus({ preventScroll: true });
+                        onReorder(-1);
+                      }}><ArrowUp aria-hidden="true" className="h-3.5 w-3.5" />Move earlier</button>
+                    )}
+                    {onReorder && canReorderLater && (
+                      <button type="button" role="menuitem" className="menu-item cursor-pointer" onClick={() => {
+                        setCardMenu(null);
+                        mobileCardMenuBtnRef.current?.focus({ preventScroll: true });
+                        onReorder(1);
+                      }}><ArrowDown aria-hidden="true" className="h-3.5 w-3.5" />Move later</button>
+                    )}
                     {canDuplicateToBoard && onDuplicateToBoard && (
                       <button
                         type="button"
@@ -486,7 +529,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                           setCardMenu(null);
                           onDuplicateToBoard(task);
                         }}
-                        className="menu-item cursor-pointer text-[#1d4ed8] dark:text-blue-400"
+                        className="menu-item cursor-pointer text-[var(--accent-ink)]"
                       >
                         <CopyPlus className="h-3.5 w-3.5" />
                         <span>Create Subtask</span>
@@ -525,7 +568,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
       {/* Subtask Hierarchy Indicator */}
       {task.isSubtask && (
         <div
-          className="order-5 mt-0.5 flex items-center gap-1 text-[11px] text-[#1d4ed8] dark:text-blue-400 font-medium truncate"
+          className="order-5 mt-0.5 flex items-center gap-1 text-[11px] text-[var(--accent-ink)] font-medium truncate"
           title={`Subtask of: ${task.parentTaskTitle || 'Parent Task'}`}
         >
           <CornerDownRight className="h-2.5 w-2.5 shrink-0" />
@@ -589,9 +632,11 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
             <button
               ref={snoozeTriggerRef}
               type="button"
+              aria-label={`Reschedule deadline for ${task.title}, ${pillInfo.label}`}
               aria-expanded={showSnoozeFlyout}
               onClick={e => {
                 e.stopPropagation();
+                if (reschedulePendingRef.current) return;
                 setShowSnoozeFlyout(prev => !prev);
               }}
               title={`${pillInfo.label} — Click to adjust deadline`}
@@ -638,9 +683,9 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
             >
               <div className="px-2 py-1 border-b border-[var(--border-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider flex items-center justify-between">
                 <span>Quick Reschedule</span>
-                <Clock className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                <Clock className="h-3 w-3 text-[var(--accent-ink)]" />
               </div>
-              <div className="mt-1 space-y-0.5">
+              <fieldset disabled={reschedulePending} className="mt-1 space-y-0.5">
                 <button
                   type="button"
                   onClick={() => handleSnooze(0)}
@@ -709,7 +754,8 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                     </button>
                   </div>
                 </div>
-              </div>
+              </fieldset>
+              {rescheduleError && <p role="alert" className="px-2 py-1 text-xs text-red-700 dark:text-red-400">{rescheduleError}</p>}
             </div>,
             document.body
           )}

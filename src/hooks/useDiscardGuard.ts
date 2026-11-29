@@ -6,7 +6,7 @@ export function useDiscardGuard(isDirty: boolean, isBusy: boolean, onClose: () =
 
   const requestClose = useCallback(() => {
     if (isBusy) return;
-    if (isDirty && !showDiscardConfirm) {
+    if (isDirty) {
       setShowDiscardConfirm(true);
       return;
     }

@@ -83,7 +83,7 @@ const holdWindowScroll = () => {
 type DialogPanelProps = HTMLMotionProps<'div'> & { onClose?: () => void; busy?: boolean };
 
 /** Shared sizing, focus containment, scroll lock, and topmost-only dismissal. */
-export function DialogPanel({ children, className = '', onClose, busy = false, ...props }: DialogPanelProps) {
+export function DialogPanel({ children, className = '', onClose, busy = false, role = 'dialog', ...props }: DialogPanelProps) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const busyRef = useRef(busy);
@@ -174,5 +174,5 @@ export function DialogPanel({ children, className = '', onClose, busy = false, .
     };
   }, []);
 
-  return <motion.div {...props} ref={ref} role="dialog" aria-modal="true" aria-busy={busy} tabIndex={-1} className={`dialog-panel ${className}`}>{children}</motion.div>;
+  return <motion.div {...props} ref={ref} role={role} aria-modal="true" aria-busy={busy} tabIndex={-1} className={`dialog-panel ${className}`}>{children}</motion.div>;
 }

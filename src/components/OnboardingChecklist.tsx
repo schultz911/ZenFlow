@@ -245,7 +245,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
-          <span className="h-2 w-2 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0" />
+          <span className="h-2 w-2 rounded-full bg-[var(--warning-indicator)] shrink-0" />
           <span className="font-semibold text-[var(--text-primary)]">ClickUp setup:</span>
           <span className="tabular-nums text-[var(--text-secondary)]">
             {completedCount}/{totalSteps} complete
@@ -255,7 +255,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           <button
             type="button"
             onClick={() => setIsExpanded(true)}
-            className="mobile-tap-control rounded-[5px] border border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2.5 py-1 sm:min-h-0 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 transition-colors cursor-pointer"
+            className="mobile-tap-control rounded-[5px] border border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2.5 py-1 sm:min-h-0 text-[11px] font-semibold text-[var(--accent-ink)] transition-colors cursor-pointer"
           >
             Finish setup
           </button>
@@ -293,7 +293,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                 setMobileOpen(true);
                 setIsExpanded(true);
               }}
-              className="mobile-tap-control rounded-[5px] px-2.5 py-1 text-xs font-semibold text-[#1d4ed8] dark:text-blue-400 hover:bg-[var(--surface-subtle)] cursor-pointer"
+              className="mobile-tap-control rounded-[5px] px-2.5 py-1 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
               Setup
             </button>
@@ -374,7 +374,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                       href="https://app.clickup.com/settings/apps"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline"
+                      className="inline-flex items-center gap-0.5 font-semibold text-[var(--accent-ink)] hover:underline"
                     >
                       <span>Open ClickUp</span>
                       <ExternalLink aria-hidden="true" className="h-3 w-3" />
@@ -382,7 +382,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                   </>
                 )}
               </p>
-              {keyError && <p className="text-xs text-red-600 dark:text-red-400 mt-1">{keyError}</p>}
+              <p id="onboarding-key-error" role="alert" className="text-xs text-red-600 dark:text-red-400 mt-1">{keyError}</p>
             </div>
           </div>
 
@@ -394,6 +394,8 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                 onChange={e => setApiKeyInput(e.target.value)}
                 placeholder="pk_..."
                 aria-label="Personal ClickUp API key"
+                aria-invalid={Boolean(keyError)}
+                aria-describedby={keyError ? 'onboarding-key-error' : undefined}
                 className="field-control w-48 font-mono"
               />
               <button
@@ -401,7 +403,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                 disabled={connectingKey || !apiKeyInput.trim()}
                 className="button-primary shrink-0"
               >
-                {connectingKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Connect'}
+                {connectingKey ? <><Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /><span>Connecting</span></> : 'Connect'}
               </button>
             </form>
           )}
@@ -431,9 +433,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                   ? `Matched ClickUp profile: ${matchedMember.username || matchedMember.email}`
                   : 'Select your default delivery space and send your zenFlow tasks to ClickUp.'}
               </p>
-              {syncNotice && (
-                <p className="text-xs text-[var(--text-secondary)] mt-1">{syncNotice}</p>
-              )}
+              <p role="status" className="text-xs text-[var(--text-secondary)] mt-1">{syncNotice}</p>
             </div>
           </div>
 
@@ -495,7 +495,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                 <Webhook className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
                 <span>Enable real-time ClickUp webhook</span>
               </div>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              <p role="status" className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {clickupWebhookStatus?.registered
                   ? 'Real-time updates active for workspace changes.'
                   : webhookNotice || 'Runs automatically once a key is connected and workspace webhook is unset.'}

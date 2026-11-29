@@ -231,6 +231,11 @@ Full: .impeccable/design-full.md (read a section when you need its detail)
 
 ## Components
 
+- **Draft safety.** Ask before discarding edited form values. Keep the confirmation open on repeated dismissal, focus “Keep Editing” first, and preserve drafts during workspace refreshes.
+- **Cluster scope.** Apply the selected cluster to Pipeline before and during search. Show briefs without an owning cluster under All Clusters with the label “Cluster not set”.
+- **Phone member lanes.** Initially collapse lanes without active work, while honoring a member's saved expanded or collapsed preference. Keep every member visible.
+- **Free Pool navigation.** Reveal and focus the chosen member even when the Members with work filter hides their lane; preserve that filter and explain the temporary reveal.
+
 - **Primary workspace.** Optimize the dashboard for laptop use. Evaluate its hierarchy, density, controls and workflows at laptop viewport sizes.
 - **Laptop board navigation.** Put Overview, Pipeline and Members in a persistent jump bar at the right of a shallow footer. Give the board its own scroll area above the footer so the bar never covers work. Highlight the current section and move keyboard focus to the destination on activation. Offer Members when member lanes are present.
 - **Assignment capacity.** Show the visible candidate range and total above the eligible-member list. Show the selected member’s current count of tasks that contribute load points, including overdue work. Keep the 1×, 1.5× and 2× load choices. In the existing help, explain that they are weights and show how overdue work can contribute points when 0h is scheduled today.

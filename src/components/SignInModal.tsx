@@ -83,7 +83,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
                     <span>Sign In to</span>
                     <span className="inline-flex items-baseline leading-none">
                       <span>zen</span>
-                      <span className="font-flowy text-base font-bold text-[#1d4ed8] dark:text-blue-400 ml-0.5">Flow</span>
+                      <span className="font-flowy text-base font-bold text-[var(--accent-ink)] ml-0.5">Flow</span>
                     </span>
                   </h2>
                   <p className="text-[11px] text-[var(--text-secondary)] truncate">
@@ -134,7 +134,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
                 className="button-secondary w-full !min-h-[40px] gap-2.5 text-xs font-semibold"
               >
                 {isSubmitting ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#1d4ed8] dark:text-blue-400" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-ink)]" />
                 ) : (
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />

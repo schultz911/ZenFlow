@@ -1,3 +1,4 @@
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { DialogPanel } from './ui/DialogPanel';
 import { CognitiveLoadSelector } from './ui/CognitiveLoadSelector';
 import { PrioritySelector } from './ui/PrioritySelector';
@@ -352,7 +353,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
   const requestClose = () => {
     if (isSubmitting) return;
-    if (canEdit && isDirty && !showDiscardConfirm) {
+    if (canEdit && isDirty) {
       setShowDiscardConfirm(true);
       return;
     }
@@ -573,7 +574,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       taskToEdit.status === 'done' || taskToEdit.status === 'retainer'
                         ? 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400 border-emerald-600/25'
                         : taskToEdit.status === 'in_progress'
-                        ? 'bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 border-[var(--accent)]/30'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] border-[var(--accent)]/30'
                         : taskToEdit.status === 'in_review'
                         ? 'bg-amber-600/10 text-amber-700 dark:text-amber-400 border-amber-600/25'
                         : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)]'
@@ -583,7 +584,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   </span>
                 )}
                 {taskToEdit?.isSubtask && (
-                  <span className="ledger-badge text-[#1d4ed8] dark:text-blue-400">
+                  <span className="ledger-badge text-[var(--accent-ink)]">
                     <CornerDownRight className="w-2.5 h-2.5" />
                     <span>Subtask</span>
                   </span>
@@ -632,7 +633,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             {/* Subtask Breadcrumb if this task is a subtask */}
             {taskToEdit?.isSubtask && taskToEdit.parentTaskTitle && (
               <div className="px-5 py-2 bg-[var(--accent-soft)] border-b border-[var(--border-subtle)] flex items-center gap-2 text-xs shrink-0">
-                <CornerDownRight className="w-3.5 h-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                <CornerDownRight className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
                 <span className="text-[var(--text-secondary)]">Parent Task:</span>
                 <span className="font-semibold text-[var(--text-primary)] truncate">
                   {taskToEdit.parentTaskTitle}
@@ -651,7 +652,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       href={taskToEdit.brandGuidelines}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline min-w-0"
+                      className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent-ink)] hover:underline min-w-0"
                     >
                       <Link2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Brand Guidelines</span>
@@ -725,7 +726,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     <span
                       title="Required field incomplete"
                       aria-label="Required field incomplete"
-                      className="h-1.5 w-1.5 rounded-full bg-amber-600 dark:bg-amber-400 shrink-0"
+                      className="h-1.5 w-1.5 rounded-full bg-[var(--warning-indicator)] shrink-0"
                     />
                   )}
                 </button>
@@ -766,35 +767,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 aria-labelledby={`task-tab-${activeTab}`}
                 className="px-5 py-4 overflow-y-auto flex-1 space-y-4 min-h-[340px]"
               >
-                {showDiscardConfirm && (
-                  <div role="alertdialog" aria-label="Discard unsaved changes" className="callout callout-warning space-y-2">
-                    <p className="text-xs font-semibold">
-                      Discard unsaved changes?
-                    </p>
-                    <p className="text-[11px] opacity-90">
-                      You have unsaved edits on this task that will be lost if you close now.
-                    </p>
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button" autoFocus
-                        onClick={() => setShowDiscardConfirm(false)}
-                        className="button-secondary"
-                      >
-                        Keep Editing
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowDiscardConfirm(false);
-                          onClose();
-                        }}
-                        className="button-danger"
-                      >
-                        Discard Changes
-                      </button>
-                    </div>
-                  </div>
-                )}
+                {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved changes" onKeep={() => setShowDiscardConfirm(false)} onDiscard={() => { setShowDiscardConfirm(false); onClose(); }} />}
 
                 {!canEdit && (
                   <div className="callout callout-info text-xs">
@@ -930,7 +903,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       <label className="field-label !mb-0" htmlFor="task-assignee-select">
                         Assignee {status !== 'pipeline' && <span className="text-red-600 dark:text-red-400">*</span>}
                       </label>
-                      <span className="text-[11px] text-[#1d4ed8] dark:text-blue-400 font-semibold capitalize">
+                      <span className="text-[11px] text-[var(--accent-ink)] font-semibold capitalize">
                         {taskDiscipline} Team
                       </span>
                     </div>
@@ -1008,7 +981,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                           ref={coAssignToggleRef}
                           type="button"
                           onClick={() => setShowCoAssignPicker(true)}
-                          className="mt-1.5 inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-1 sm:px-0 text-[11px] font-medium text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+                          className="mt-1.5 inline-flex items-center gap-1 min-h-[44px] sm:min-h-0 px-1 sm:px-0 text-[11px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                         >
                           <Users className="h-3 w-3 text-emerald-700 dark:text-emerald-400 shrink-0" />
                           <span>+ Co-assign teammate</span>
@@ -1139,7 +1112,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <label className="field-label !mb-0 flex items-center gap-1.5" htmlFor="task-estimated-hours-input">
-                      <Timer className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                      <Timer className="h-3 w-3 text-[var(--accent-ink)]" />
                       <span>Time Estimated</span>
                     </label>
                     <span className="text-[11px] text-[var(--text-muted)]">
@@ -1182,7 +1155,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 {/* Deadline */}
                 <div>
                   <label className="field-label flex items-center gap-1.5" htmlFor="task-due-date-input">
-                    <Calendar className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                    <Calendar className="h-3 w-3 text-[var(--accent-ink)]" />
                     <span>
                       Deadline {status !== 'pipeline' && <span className="text-red-600 dark:text-red-400">*</span>}
                     </span>
@@ -1293,7 +1266,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       Brief
                     </label>
                     {taskToEdit?.isSubtask && (
-                      <span className="text-[11px] text-[#1d4ed8] dark:text-blue-400 font-medium">
+                      <span className="text-[11px] text-[var(--accent-ink)] font-medium">
                         Synced with parent &amp; sibling
                       </span>
                     )}
@@ -1313,12 +1286,12 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="field-label !mb-0 flex items-center gap-1.5" htmlFor="task-brand-guidelines-input">
-                      <Link2 className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                      <Link2 className="h-3 w-3 text-[var(--accent-ink)]" />
                       <span>Brand Guidelines Link</span>
                     </label>
                     <div className="flex items-center gap-2">
                       {taskToEdit?.isSubtask && (
-                        <span className="text-[11px] text-[#1d4ed8] dark:text-blue-400 font-medium">
+                        <span className="text-[11px] text-[var(--accent-ink)] font-medium">
                           Synced with parent
                         </span>
                       )}
@@ -1327,7 +1300,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                           href={brandGuidelines}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:underline"
                         >
                           <span>Open Link</span>
                           <ExternalLink className="h-3 w-3" />
@@ -1354,7 +1327,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 {delegatedSubtasks.length > 0 && (
                   <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                      <CornerDownRight className="w-3.5 h-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                      <CornerDownRight className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                       <span className="tabular-nums">Delegated Subtasks ({delegatedSubtasks.length})</span>
                     </div>
                     <div className="max-h-36 overflow-y-auto rounded-[7px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-subtle)]">
@@ -1391,7 +1364,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <div className="space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                        <History className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                        <History className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                         <span>Activity &amp; Cycle Time</span>
                       </div>
                       {cycleMetrics && (
@@ -1407,7 +1380,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                             type="button"
                             onClick={() => onAdjustBillableHours?.(taskToEdit)}
                             title="Click to manually correct billable hours"
-                            className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 border border-[var(--accent)]/30 px-2 py-0.5 text-[11px] font-semibold hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] border border-[var(--accent)]/30 px-2 py-0.5 text-[11px] font-semibold hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors cursor-pointer"
                             style={{ minHeight: 'auto' }}
                           >
                             <Timer className="h-3 w-3" />
@@ -1435,7 +1408,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
 
                           if (act.action === 'created') {
                             IconComponent = PlusCircle;
-                            iconTone = 'text-[#1d4ed8] dark:text-blue-400 bg-[var(--accent-soft)]';
+                            iconTone = 'text-[var(--accent-ink)] bg-[var(--accent-soft)]';
                           } else if (act.action === 'status_change') {
                             IconComponent = act.to === 'done' ? CheckCircle2 : ArrowRight;
                             iconTone = act.to === 'done'
@@ -1443,10 +1416,10 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                               : 'text-amber-700 dark:text-amber-400 bg-amber-600/10';
                           } else if (act.action === 'reassigned') {
                             IconComponent = UserCheck;
-                            iconTone = 'text-[#1d4ed8] dark:text-blue-400 bg-[var(--accent-soft)]';
+                            iconTone = 'text-[var(--accent-ink)] bg-[var(--accent-soft)]';
                           } else if (act.action === 'billable_adjusted') {
                             IconComponent = Timer;
-                            iconTone = 'text-[#1d4ed8] dark:text-blue-400 bg-[var(--accent-soft)]';
+                            iconTone = 'text-[var(--accent-ink)] bg-[var(--accent-soft)]';
                           }
 
                           const toStr = typeof act.to === 'string' ? act.to : (typeof act.to === 'object' && act.to ? JSON.stringify(act.to) : String(act.to ?? ''));

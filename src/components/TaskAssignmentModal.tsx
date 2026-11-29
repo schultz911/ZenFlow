@@ -1,3 +1,4 @@
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { MetricHelp, assignmentLoadHelp } from './MetricHelp';
 import { DialogPanel } from './ui/DialogPanel';
 import { CognitiveLoadSelector } from './ui/CognitiveLoadSelector';
@@ -270,7 +271,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
           {/* Header */}
           <div className="dialog-header">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                 <UserCheck className="h-4 w-4" />
               </div>
               <h2 tabIndex={-1} data-autofocus className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
@@ -289,27 +290,12 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
 
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div className="p-4 overflow-y-auto flex-1 space-y-3.5">
-              {showDiscardConfirm && (
-                <div role="alertdialog" aria-label="Discard unsaved assignment" className="callout callout-warning space-y-2">
-                  <p className="text-xs font-semibold">Discard unsaved assignment?</p>
-                  <p className="text-[11px] opacity-90">
-                    You have unsubmitted assignment or estimate changes that will be lost if you close now.
-                  </p>
-                  <div className="flex gap-2 pt-1">
-                    <button type="button" autoFocus onClick={resetDiscardConfirm} className="button-secondary">
-                      Keep Editing
-                    </button>
-                    <button type="button" onClick={confirmDiscard} className="button-danger-outline">
-                      Discard
-                    </button>
-                  </div>
-                </div>
-              )}
+              {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved assignment" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
 
               {/* Task Snapshot */}
               <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 space-y-0.5">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="uppercase font-bold tracking-wider text-[#1d4ed8] dark:text-blue-400">
+                  <span className="uppercase font-bold tracking-wider text-[var(--accent-ink)]">
                     {taskDiscipline} Deliverable
                   </span>
                   {task.priority && (
@@ -421,7 +407,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1.5">
                           <label className="field-label !mb-0 flex items-center gap-1.5" htmlFor="taskassignmentmodal-deadline">
-                            <Calendar className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                            <Calendar className="h-3 w-3 text-[var(--accent-ink)]" />
                             <span>
                               Deadline {selectedUserId && !keepInPipeline && <span className="text-red-600 dark:text-red-400">*</span>}
                             </span>
@@ -487,7 +473,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                               onClick={() => setEstimatedHours(String(h))}
                               className={`mobile-tap-control sm:min-h-[28px] flex-1 py-1 rounded-[5px] border text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
                                 Number(estimatedHours) === h
-                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300'
+                                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]'
                                   : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >

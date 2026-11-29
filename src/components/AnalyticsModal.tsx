@@ -587,7 +587,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 {isLocked ? (
                   <Lock aria-hidden="true" className="h-3 w-3 shrink-0" />
                 ) : (
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[var(--success-indicator)] shrink-0" />
                 )}
                 <span>{lockLabel}</span>
               </span>
@@ -630,7 +630,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
 
               {timeframe === 'custom' && (
                 <div className="flex flex-wrap items-center gap-2 bg-[var(--surface)] px-2.5 py-1 rounded-[7px] border border-[var(--border)] text-xs tabular-nums min-w-0 max-w-full">
-                  <Calendar className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                  <Calendar className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
                   <label className="flex flex-col gap-1 text-[var(--text-secondary)]">
                     <span>Start date</span>
                   <input
@@ -660,7 +660,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   <button
                     type="button"
                     onClick={() => setIsRangeMode(prev => !prev)}
-                    className="text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer pl-1"
+                    className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer pl-1"
                     style={{ minHeight: 'auto' }}
                   >
                     {isRangeMode ? 'Single day' : '+ Range'}
@@ -896,8 +896,8 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   <span
                     className={`h-2 w-2 rounded-full shrink-0 ${
                       underutilizedEmployees.length === 0
-                        ? 'bg-emerald-600 dark:bg-emerald-400'
-                        : 'bg-amber-600 dark:bg-amber-400'
+                        ? 'bg-[var(--success-indicator)]'
+                        : 'bg-[var(--warning-indicator)]'
                     }`}
                   />
                   <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">
@@ -960,7 +960,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                   onJumpToMember(item.user);
                                 }}
                                 title={`Jump to ${item.user.name}'s swimlane`}
-                                className="text-left text-xs font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline wrap-anywhere whitespace-normal block max-w-full cursor-pointer !min-h-0 !py-0 leading-tight"
+                                className="text-left text-xs font-semibold text-[var(--accent-ink)] hover:underline wrap-anywhere whitespace-normal block max-w-full cursor-pointer !min-h-0 !py-0 leading-tight"
                               >
                                 {item.user.name}
                               </button>
@@ -1007,8 +1007,8 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   <span
                     className={`h-2 w-2 rounded-full shrink-0 ${
                       lowEfficiencyEmployees.length === 0
-                        ? 'bg-emerald-600 dark:bg-emerald-400'
-                        : 'bg-red-600 dark:bg-red-400'
+                        ? 'bg-[var(--success-indicator)]'
+                        : 'bg-[var(--danger-indicator)]'
                     }`}
                   />
                   <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">
@@ -1071,7 +1071,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                   onJumpToMember(item.user);
                                 }}
                                 title={`Jump to ${item.user.name}'s swimlane`}
-                                className="text-left text-xs font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline wrap-anywhere whitespace-normal block max-w-full cursor-pointer !min-h-0 !py-0 leading-tight"
+                                className="text-left text-xs font-semibold text-[var(--accent-ink)] hover:underline wrap-anywhere whitespace-normal block max-w-full cursor-pointer !min-h-0 !py-0 leading-tight"
                               >
                                 {item.user.name}
                               </button>
@@ -1122,7 +1122,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
               <section className="ledger-frame flex flex-col">
                 <div className="ledger-band flex items-center justify-between gap-2 px-4 py-2.5">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Building2 className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                    <Building2 className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
                     <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] truncate">
                       {sections3And4Data.section3Title}
                     </h3>
@@ -1138,7 +1138,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                           <span className="font-semibold text-[var(--text-primary)] truncate">
                             {item.client}
                           </span>
-                          <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                          <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
                             {formatEstBill(item.estimatedHours, item.billableHours)}
                           </span>
                         </div>
@@ -1163,7 +1163,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         <span className="font-semibold text-[var(--text-primary)] truncate">
                           {item.du.name}
                         </span>
-                        <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                        <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
                           {formatEstBill(item.estimatedHours, item.billableHours)}
                         </span>
                       </div>
@@ -1176,7 +1176,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         <span className="font-semibold text-[var(--text-primary)] truncate">
                           {item.client}
                         </span>
-                        <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                        <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
                           {formatEstBill(item.estimatedHours, item.billableHours)}
                         </span>
                       </div>
@@ -1193,7 +1193,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
               <section className="ledger-frame flex flex-col">
                 <div className="ledger-band flex items-center justify-between gap-2 px-4 py-2.5">
                   <div className="flex items-center gap-2 min-w-0">
-                    <FolderGit2 className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                    <FolderGit2 className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
                     <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] truncate">
                       {sections3And4Data.section4Title}
                     </h3>
@@ -1209,7 +1209,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                           <span className="font-semibold text-[var(--text-primary)] truncate">
                             {item.du.name}
                           </span>
-                          <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                          <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
                             {formatEstBill(item.estimatedHours, item.billableHours)}
                           </span>
                         </div>
@@ -1234,7 +1234,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         <span className="font-semibold text-[var(--text-primary)] truncate">
                           {item.project}
                         </span>
-                        <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                        <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
                           {formatEstBill(item.estimatedHours, item.billableHours)}
                         </span>
                       </div>
@@ -1247,7 +1247,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         <span className="font-semibold text-[var(--text-primary)] truncate">
                           {item.du.name}
                         </span>
-                        <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                        <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
                           {formatEstBill(item.estimatedHours, item.billableHours)}
                         </span>
                       </div>
@@ -1261,7 +1261,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         {(sections3And4Data.section4Items as any).projects.slice(0, 3).map((p: any) => (
                           <div key={p.project} className="flex justify-between items-center py-0.5 text-xs gap-2">
                             <span className="truncate text-[var(--text-primary)]">{p.project}</span>
-                            <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">{formatEstBill(p.estimatedHours, p.billableHours)}</span>
+                            <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">{formatEstBill(p.estimatedHours, p.billableHours)}</span>
                           </div>
                         ))}
                       </div>
@@ -1270,7 +1270,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         {(sections3And4Data.section4Items as any).tasks.slice(0, 4).map((t: any) => (
                           <div key={t.task.id} className="flex justify-between items-center py-0.5 text-xs gap-2">
                             <span className="truncate max-w-[240px] text-[var(--text-primary)]">{t.task.title}</span>
-                            <span className="font-semibold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">{formatEstBill(t.estimatedHours, t.billableHours)}</span>
+                            <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">{formatEstBill(t.estimatedHours, t.billableHours)}</span>
                           </div>
                         ))}
                       </div>
@@ -1287,7 +1287,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
             {/* SECTION 5: PRESSURE METRICS */}
             <section className="ledger-frame">
               <div className="ledger-band flex items-center gap-2 px-4 py-2.5">
-                <span className="h-2 w-2 rounded-full bg-[#1d4ed8] dark:bg-blue-400 shrink-0" />
+                <span className="h-2 w-2 rounded-full bg-[var(--accent-ink)] shrink-0" />
                 <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">
                   Pressure Metrics &amp; Workload Rankings
                 </h3>
@@ -1406,7 +1406,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                               <span className={`font-bold tabular-nums text-xs shrink-0 ${
                                 item.score >= 8
                                   ? 'text-amber-700 dark:text-amber-400'
-                                  : 'text-[#1d4ed8] dark:text-blue-400'
+                                  : 'text-[var(--accent-ink)]'
                               }`}>
                                 {item.score} points
                               </span>
@@ -1442,7 +1442,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                           {pt.assignees.join(', ')} · {formatTaskStatus(pt.task.status)}
                         </p>
                       </div>
-                      <span className="font-bold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                      <span className="font-bold tabular-nums text-[var(--accent-ink)] shrink-0">
                         {Math.round(pt.calculatedScore * 100) / 100} points
                       </span>
                     </div>
@@ -1464,7 +1464,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                           {formatTaskStatus(ut.item.status)} · {ut.item.cognitiveLoad} load · Due {ut.item.dueDate || 'None'}
                         </p>
                       </div>
-                      <span className="font-bold tabular-nums text-[#1d4ed8] dark:text-blue-400 shrink-0">
+                      <span className="font-bold tabular-nums text-[var(--accent-ink)] shrink-0">
                         {Math.round(ut.calculatedScore * 100) / 100} points
                       </span>
                     </div>

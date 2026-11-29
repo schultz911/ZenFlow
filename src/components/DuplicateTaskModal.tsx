@@ -1,3 +1,4 @@
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { DialogPanel } from './ui/DialogPanel';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -185,6 +186,8 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
     setTargetEstimatedHours(defaultEstimated);
     setFeedback(null);
     initialSnapshotRef.current = JSON.stringify({
+      selectedBoardId: initBoardId,
+      selectedUserId: initUserId,
       subtaskTitle: task.title,
       targetStatus: resolvedStatus,
       targetDueDate: defaultDue,
@@ -197,6 +200,8 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
   const isDirty = useMemo(() => {
     if (!isOpen || !task || !initialSnapshotRef.current || feedback?.type === 'success') return false;
     return JSON.stringify({
+      selectedBoardId,
+      selectedUserId,
       subtaskTitle,
       targetStatus,
       targetDueDate,
@@ -205,7 +210,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
       targetEstimatedHours,
     }) !== initialSnapshotRef.current;
   }, [
-    isOpen, task, feedback?.type, subtaskTitle, targetStatus, targetDueDate,
+    isOpen, task, feedback?.type, selectedBoardId, selectedUserId, subtaskTitle, targetStatus, targetDueDate,
     targetCognitiveLoad, targetPriority, targetEstimatedHours,
   ]);
 
@@ -243,6 +248,13 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
               availableUsers.find(u => u.id !== sourceUser?.id) ||
               availableUsers[0]
             : availableUsers[0];
+        if (initialSnapshotRef.current && !selectedUserId) {
+          const initial = JSON.parse(initialSnapshotRef.current);
+          if (!initial.selectedUserId && initial.selectedBoardId === selectedBoardId) {
+            initial.selectedUserId = preferred.id;
+            initialSnapshotRef.current = JSON.stringify(initial);
+          }
+        }
         setSelectedUserId(preferred.id);
       }
     } else {
@@ -346,7 +358,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
             {/* Header */}
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <CopyPlus className="h-4 w-4" />
                 </div>
                 <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
@@ -366,22 +378,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
             {/* Form */}
             <form onSubmit={handleDuplicate} className="flex flex-col flex-1 min-h-0">
               <div className="p-5 overflow-y-auto flex-1 space-y-4">
-                {showDiscardConfirm && (
-                  <div role="alertdialog" aria-label="Discard unsaved subtask" className="callout callout-warning space-y-2">
-                    <p className="text-xs font-semibold">Discard unsaved subtask?</p>
-                    <p className="text-[11px] opacity-90">
-                      You have unsubmitted subtask changes that will be lost if you close now.
-                    </p>
-                    <div className="flex gap-2 pt-1">
-                      <button type="button" onClick={resetDiscardConfirm} className="button-secondary">
-                        Keep Editing
-                      </button>
-                      <button type="button" onClick={confirmDiscard} className="button-danger-outline">
-                        Discard
-                      </button>
-                    </div>
-                  </div>
-                )}
+                {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved subtask" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
                 {/* Source Parent Task Summary */}
                 <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] divide-y divide-[var(--border-subtle)]">
                   <div className="flex items-start justify-between gap-2 px-3.5 py-2.5">
@@ -402,10 +399,10 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
                             task.cognitiveLoad === 'high'
-                              ? 'bg-red-600 dark:bg-red-400'
+                              ? 'bg-[var(--danger-indicator)]'
                               : task.cognitiveLoad === 'medium'
-                              ? 'bg-amber-600 dark:bg-amber-400'
-                              : 'bg-emerald-600 dark:bg-emerald-400'
+                              ? 'bg-[var(--warning-indicator)]'
+                              : 'bg-[var(--success-indicator)]'
                           }`}
                         />
                         <span>{task.cognitiveLoad} load</span>
@@ -435,7 +432,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                   {availableBoards.length > 1 && (
                   <div>
                     <label className="field-label flex items-center gap-1.5" htmlFor="duplicatetaskmodal-field-1">
-                      <Layers className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                      <Layers className="h-3 w-3 text-[var(--accent-ink)]" />
                       <span>Destination Board (Team)</span>
                     </label>
                     <div className="relative">
@@ -461,7 +458,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                   {/* Destination Assignee on that Board */}
                   <div>
                     <label className="field-label flex items-center gap-1.5" htmlFor="duplicatetaskmodal-field-2">
-                      <UserCheck className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                      <UserCheck className="h-3 w-3 text-[var(--accent-ink)]" />
                       <span>Subtask Owner</span>
                     </label>
                     {availableUsers.length > 0 ? (
@@ -533,7 +530,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                                 <span aria-hidden="true" className="hidden sm:inline text-[var(--text-muted)]">·</span>
                                 <span>
                                   Assigned:{' '}
-                                  <strong className="text-[#1d4ed8] dark:text-blue-400">
+                                  <strong className="text-[var(--accent-ink)]">
                                     {dailyHoursChanged
                                       ? `${formatHours(dailyHours)} → ${formatHours(projectedDailyHours)}`
                                       : formatHours(dailyHours)}
@@ -557,14 +554,14 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="field-label !mb-0 flex items-center gap-1.5" htmlFor="duplicatetaskmodal-field-3">
-                        <GitFork className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                        <GitFork className="h-3 w-3 text-[var(--accent-ink)]" />
                         <span>Subtask Title</span>
                       </label>
                       {subtaskTitle !== task.title && (
                         <button
                           type="button"
                           onClick={() => setSubtaskTitle(task.title)}
-                          className="text-[11px] font-medium text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+                          className="text-[11px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                           style={{ minHeight: 'auto' }}
                         >
                           Reset to parent title
@@ -591,7 +588,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                           Deadline {targetStatus !== 'pipeline' && targetStatus !== 'retainer' && <span className="text-red-600 dark:text-red-400">*</span>}
                         </label>
                         {targetDueDate && (
-                          <span className="text-[11px] tabular-nums text-[#1d4ed8] dark:text-blue-400 font-semibold">
+                          <span className="text-[11px] tabular-nums text-[var(--accent-ink)] font-semibold">
                             {formatDateOnly(targetDueDate)}
                           </span>
                         )}
@@ -627,7 +624,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <label className="field-label !mb-0 flex items-center gap-1.5" htmlFor="duplicatetaskmodal-estimated-hours">
-                          <Timer className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+                          <Timer className="h-3 w-3 text-[var(--accent-ink)]" />
                           <span>Time Estimate</span>
                         </label>
                         <span className="text-[11px] text-[var(--text-muted)]">Split across days</span>
@@ -658,7 +655,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                       type="button"
                       aria-expanded={showMoreOptions}
                       onClick={() => setShowMoreOptions(prev => !prev)}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                     >
                       <ChevronDown className={`h-3 w-3 transition-transform ${showMoreOptions ? 'rotate-180' : ''}`} />
                       <span>{showMoreOptions ? 'Hide extra options' : 'More options (Status & Priority)'}</span>

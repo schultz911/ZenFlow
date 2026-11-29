@@ -1,15 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Task } from '../types';
 import { X, Link2, Send, AlertCircle } from 'lucide-react';
 import { DialogPanel } from './ui/DialogPanel';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 
 interface ContentLinkPromptModalProps {
   isOpen: boolean;
   onClose: () => void;
   task: Task | null;
   hasSiblingDesignTask?: boolean;
-  onConfirm: (contentDocLink: string) => void;
+  onConfirm: (contentDocLink: string) => void | Promise<void>;
 }
 
 export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
@@ -21,18 +23,31 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
 }) => {
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const initialUrl = useRef('');
+  const initializedTask = useRef<string | null>(null);
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
+    isOpen && url !== initialUrl.current, busy, onClose,
+  );
 
   useEffect(() => {
     if (!isOpen || !task) {
+      initializedTask.current = null;
       setError('');
       return;
     }
+    if (initializedTask.current === task.id) return;
+    initializedTask.current = task.id;
+    initialUrl.current = task.contentDocLink || '';
     setUrl(task.contentDocLink || '');
     setError('');
+    resetDiscardConfirm();
   }, [isOpen, task]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending.current) return;
     const trimmed = url.trim();
     if (!trimmed) {
       setError('A content document link is required before marking this task as Sent.');
@@ -48,7 +63,17 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
       setError('Please enter a valid URL (for example, https://docs.google.com/...).');
       return;
     }
-    onConfirm(trimmed);
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm(trimmed);
+    } catch {
+      setError('Could not move the task. Your link is still here; try again.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   };
 
   return (
@@ -61,13 +86,13 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget) onClose();
+            if (e.target === e.currentTarget) requestClose();
           }}
         >
           <DialogPanel
             aria-label="Attach content document link"
-            onClose={onClose}
-            busy={false}
+            onClose={requestClose}
+            busy={busy}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -92,7 +117,7 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
               <button
                 type="button"
                 aria-label="Close dialog"
-                onClick={onClose}
+                onClick={requestClose}
                 className="icon-button shrink-0"
               >
                 <X className="h-4 w-4" />
@@ -100,6 +125,7 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
             </div>
 
             <form onSubmit={handleSubmit}>
+              {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved link" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
               <div className="p-5 space-y-4">
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   Provide the link to the completed content document before moving this deliverable to{' '}
@@ -121,6 +147,7 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
                   <input
                     id="content-doc-url-input"
                     type="url"
+                    disabled={busy}
                     value={url}
                     onChange={e => {
                       setUrl(e.target.value);
@@ -141,10 +168,10 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
               </div>
 
               <div className="dialog-footer">
-                <button type="button" onClick={onClose} className="button-secondary">
+                <button type="button" onClick={requestClose} disabled={busy} className="button-secondary">
                   Cancel
                 </button>
-                <button type="submit" className="button-emerald">
+                <button type="submit" disabled={busy} className="button-emerald">
                   <Send className="h-3.5 w-3.5" />
                   <span>Save Link &amp; Mark Sent</span>
                 </button>

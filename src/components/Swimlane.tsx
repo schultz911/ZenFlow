@@ -59,7 +59,7 @@ interface SwimlaneProps {
     dueDate?: string
   ) => Promise<void>;
   onEditTask: (task: Task) => void;
-  onRescheduleTask?: (taskId: string, newDueDate: string | undefined) => void;
+  onRescheduleTask?: (taskId: string, newDueDate: string | undefined) => void | Promise<void>;
   onAdjustBillableHours?: (task: Task) => void;
   onUpdateTaskTitle?: (taskId: string, newTitle: string) => void;
   onDeleteTask: (taskId: string, removeAssigneeId?: string) => void;
@@ -78,7 +78,7 @@ interface SwimlaneProps {
       contentDocLink?: string;
       sourceUserId?: string;
     }
-  ) => void;
+  ) => void | Promise<void>;
   onOpenWorkloadModal: (user: User) => void;
   onDuplicateTask?: (task: Task, initialTargetUserId?: string, initialTargetStatus?: TaskStatus) => void;
   onDisciplineMismatch?: (message: string) => void;
@@ -108,23 +108,23 @@ const COLUMNS: ColumnConfig[] = [
   {
     status: 'in_progress',
     title: 'In Progress',
-    icon: <Clock className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />,
-    headerColor: 'text-[#1d4ed8] dark:text-blue-400',
-    dotColor: 'bg-[#1d4ed8] dark:bg-blue-400',
+    icon: <Clock className="h-3 w-3 text-[var(--accent-ink)]" />,
+    headerColor: 'text-[var(--accent-ink)]',
+    dotColor: 'bg-[var(--accent-ink)]',
   },
   {
     status: 'in_review',
     title: 'In Review',
     icon: <Activity className="h-3 w-3 text-amber-700 dark:text-amber-400" />,
     headerColor: 'text-amber-700 dark:text-amber-400',
-    dotColor: 'bg-amber-600 dark:bg-amber-400',
+    dotColor: 'bg-[var(--warning-indicator)]',
   },
   {
     status: 'done',
     title: 'Sent',
     icon: <CheckCircle2 className="h-3 w-3 text-emerald-700 dark:text-emerald-400" />,
     headerColor: 'text-emerald-700 dark:text-emerald-400',
-    dotColor: 'bg-emerald-600 dark:bg-emerald-400',
+    dotColor: 'bg-[var(--success-indicator)]',
   },
 ];
 
@@ -220,6 +220,8 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
   const [mobileStage, setMobileStage] = useState<TaskStatus>('in_progress');
   const [showEmptyOngoing, setShowEmptyOngoing] = useState(false);
   const [memberMenuOpen, setMemberMenuOpen] = useState(false);
+  const [reorderNotice, setReorderNotice] = useState('');
+  const reorderPending = useRef(false);
   const memberMenuBtnRef = useRef<HTMLButtonElement>(null);
   const memberMenuPopRef = useRef<HTMLDivElement>(null);
   const closeMemberMenu = useCallback(() => setMemberMenuOpen(false), []);
@@ -240,7 +242,10 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
   // Collapsible Workspace State
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(`zenflow_collapse_${user.id}`) === 'true';
+      const saved = localStorage.getItem(`zenflow_collapse_${user.id}`);
+      if (saved !== null) return saved === 'true';
+      return window.matchMedia('(max-width: 639px)').matches &&
+        !metricTasks.some(task => task.status !== 'pipeline' && task.status !== 'archived');
     } catch {
       return false;
     }
@@ -292,6 +297,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
   const [quickAddLoad, setQuickAddLoad] = useState<'low' | 'medium' | 'high'>('medium');
   const [quickAddDueDate, setQuickAddDueDate] = useState<string>('');
   const [isSubmittingQuickAdd, setIsSubmittingQuickAdd] = useState(false);
+  const [quickAddError, setQuickAddError] = useState('');
   const quickAddCardRef = useRef<HTMLDivElement>(null);
 
   const initialQuickAddDueDate = useRef('');
@@ -306,6 +312,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
     setQuickAddTitle('');
     setQuickAddLoad('medium');
     setQuickAddDueDate(defaultDate);
+    setQuickAddError('');
   }, []);
 
   const requestQuickAddChange = useCallback((next: () => void) => {
@@ -342,18 +349,25 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
 
   const handleCommitQuickAdd = useCallback(async (status: TaskStatus) => {
     const trimmed = quickAddTitle.trim();
-    const resolvedDueDate = quickAddDueDate || getLocalOffsetDateKey(1);
-    if (!trimmed || !resolvedDueDate || isSubmittingQuickAdd) return;
+    if (isSubmittingQuickAdd) return;
+    if (!trimmed || !quickAddDueDate) {
+      setQuickAddError(!trimmed ? 'Enter a task title.' : 'Choose a deadline.');
+      if (!quickAddDueDate && trimmed) quickAddCardRef.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus();
+      return;
+    }
     setIsSubmittingQuickAdd(true);
+    setQuickAddError('');
     try {
       if (onQuickAddTask) {
-        await onQuickAddTask(user.id, trimmed, status, quickAddLoad, resolvedDueDate);
+        await onQuickAddTask(user.id, trimmed, status, quickAddLoad, quickAddDueDate);
       }
       const defaultDate = getLocalOffsetDateKey(1);
       initialQuickAddDueDate.current = defaultDate;
       setQuickAddTitle('');
       setQuickAddLoad('medium');
       setQuickAddDueDate(defaultDate);
+    } catch {
+      setQuickAddError('Could not add the task. Your details are still here; try again.');
     } finally {
       setIsSubmittingQuickAdd(false);
     }
@@ -437,6 +451,36 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
     return grouped;
   }, [userTasks]);
 
+  const reorderOptions = useMemo(() => {
+    const options = new Map<string, { index: number; earlier: boolean; later: boolean }>();
+    for (const status of ['todo', 'in_progress', 'in_review', 'done', 'archived'] as TaskStatus[]) {
+      const column = metricTasks.filter(task => task.status === status && isTaskAssignedToUser(task, user.id))
+        .sort((a, b) => compareTasksByDeadline(a, b, status));
+      const samePriority = (a: Task, b?: Task) => Boolean(b &&
+        compareTasksByDeadline({ ...a, order: 0 }, { ...b, order: 0 }, status) === 0 &&
+        compareTasksByDeadline({ ...b, order: 0 }, { ...a, order: 0 }, status) === 0);
+      column.forEach((task, index) => options.set(task.id, {
+        index, earlier: samePriority(task, column[index - 1]), later: samePriority(task, column[index + 1]),
+      }));
+    }
+    return options;
+  }, [metricTasks, user.id]);
+
+  const handleReorder = useCallback(async (task: Task, direction: -1 | 1) => {
+    const option = reorderOptions.get(task.id);
+    if (!option || reorderPending.current || (direction === -1 ? !option.earlier : !option.later)) return;
+    reorderPending.current = true;
+    setReorderNotice('');
+    try {
+      await onMoveTask(task.id, user.id, task.status, option.index + direction);
+      setReorderNotice(`${task.title} moved ${direction === -1 ? 'earlier' : 'later'} to position ${option.index + direction + 1}.`);
+    } catch {
+      onDisciplineMismatch?.('Could not reorder the task. Please try again.');
+    } finally {
+      reorderPending.current = false;
+    }
+  }, [onMoveTask, onDisciplineMismatch, reorderOptions, user.id]);
+
   const workload = useMemo(() => calculateUserWorkload(metricTasks), [metricTasks]);
   const userEfficiency = useMemo(() => calculateTasksEfficiency(metricTasks, {
     memberIds: new Set([user.id]),
@@ -463,7 +507,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
 
       // Moving back to pipeline unassigns & clears deadline
       if (targetStatus === 'pipeline') {
-        onMoveTask(taskId, user.id, 'pipeline', targetIndex, null);
+        void Promise.resolve(onMoveTask(taskId, user.id, 'pipeline', targetIndex, null)).catch(() => onDisciplineMismatch?.('Could not move the task. Please try again.'));
         return;
       }
 
@@ -528,9 +572,9 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
         }
       }
 
-      onMoveTask(taskId, user.id, targetStatus, targetIndex, undefined, {
+      void Promise.resolve(onMoveTask(taskId, user.id, targetStatus, targetIndex, undefined, {
         sourceUserId: dragSourceUserId || activeDragInfo?.sourceUserId,
-      });
+      })).catch(() => onDisciplineMismatch?.('Could not move the task. Please try again.'));
     },
     [
       allWorkspaceTasks,
@@ -566,7 +610,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
       }
 
       // Perform atomic move with new deadline — eliminates race condition and enables instant rendering in To Do
-      onMoveTask(taskId, user.id, targetStatus, targetIndex, newDueDate);
+      await onMoveTask(taskId, user.id, targetStatus, targetIndex, newDueDate);
 
       setDemandModalTask(null);
       setDemandModalTargetStatus(null);
@@ -742,6 +786,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
           : ''
       }`}
     >
+      <span role="status" className="sr-only">{reorderNotice}</span>
       {/* Swimlane Ruled Header Band: click bar anywhere outside controls to collapse/expand */}
       <div
         onClick={e => {
@@ -807,7 +852,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   {user.name}
                 </h3>
                 {isCurrentUser && (
-                  <span className="rounded-[4px] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#1d4ed8] dark:text-blue-300">
+                  <span className="rounded-[4px] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-ink-strong)]">
                     You
                   </span>
                 )}
@@ -822,7 +867,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                 )}
 
                 {isCrossUserDrag && (
-                  <span className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 px-2 py-0.5 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] px-2 py-0.5 text-[11px] font-semibold">
                     <UserCheck className="h-3 w-3" />
                     <span>Drop to reassign</span>
                   </span>
@@ -854,7 +899,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   setMemberMenuOpen(prev => !prev);
                 }}
                 className={`icon-button border border-[var(--border)] bg-[var(--surface)] relative ${
-                  showArchived ? 'text-[#1d4ed8] dark:text-blue-400 border-[var(--accent)]' : ''
+                  showArchived ? 'text-[var(--accent-ink)] border-[var(--accent)]' : ''
                 }`}
               >
                 <MoreHorizontal className="h-4 w-4" />
@@ -933,7 +978,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                 title={`Add task to ${user.name}`}
                 className="button-secondary mobile-tap-control"
               >
-                <Plus className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                <Plus className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                 <span>Add Task</span>
               </button>
             )}
@@ -958,7 +1003,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   setMemberMenuOpen(prev => !prev);
                 }}
                 className={`hidden sm:inline-flex icon-button border border-[var(--border)] bg-[var(--surface)] relative ${
-                  showArchived ? 'text-[#1d4ed8] dark:text-blue-400 border-[var(--accent)]' : ''
+                  showArchived ? 'text-[var(--accent-ink)] border-[var(--accent)]' : ''
                 }`}
               >
                 <MoreHorizontal className="h-4 w-4" />
@@ -1066,7 +1111,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   }}
                   className="menu-item cursor-pointer"
                 >
-                  <UserCog className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                  <UserCog className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                   <span>Edit Member Profile</span>
                 </button>
               )}
@@ -1135,7 +1180,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                       setMobileStage(column.status);
                     });
                   }}
-                  className={`mobile-tap-control shrink-0 px-2 text-xs font-semibold ${mobileStage === column.status ? 'text-[#1d4ed8] dark:text-blue-300 border-b-2 border-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
+                  className={`mobile-tap-control shrink-0 px-2 text-xs font-semibold ${mobileStage === column.status ? 'text-[var(--accent-ink-strong)] border-b-2 border-[var(--accent)]' : 'text-[var(--text-secondary)]'}`}>
                   {column.title} <span className="tabular-nums">{tasksByColumn[column.status]?.length || 0}</span>
                 </button>
               ))}
@@ -1206,7 +1251,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                         <motion.div
                           initial={{ opacity: 0, y: -4 }}
                           animate={{ opacity: 1, y: 0 }}
-                          className="mb-2 rounded-[6px] p-2 text-center text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-[#1d4ed8]/30 bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300"
+                          className="mb-2 rounded-[6px] p-2 text-center text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-[#1d4ed8]/30 bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]"
                         >
                           <ArrowDownToLine className="h-3 w-3" />
                           <span>
@@ -1236,6 +1281,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                             <input
                               type="text"
                               autoFocus
+                              disabled={isSubmittingQuickAdd}
                               value={quickAddTitle}
                               onChange={e => setQuickAddTitle(e.target.value)}
                               onKeyDown={e => {
@@ -1257,6 +1303,9 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 </span>
                                 <input
                                   type="date"
+                                  aria-label="Quick-add deadline"
+                                  aria-required="true"
+                                  disabled={isSubmittingQuickAdd}
                                   value={quickAddDueDate}
                                   onChange={e => setQuickAddDueDate(e.target.value)}
                                   className="rounded-[5px] border border-[var(--border)] bg-transparent px-1.5 py-0.5 text-[11px] tabular-nums text-[var(--text-primary)] cursor-pointer focus:outline-none"
@@ -1266,6 +1315,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                               <DateQuickPresets
                                 value={quickAddDueDate}
                                 onSelectDate={setQuickAddDueDate}
+                                disabled={isSubmittingQuickAdd}
                                 includeToday
                               />
                             </div>
@@ -1276,6 +1326,8 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                   <button
                                     key={load}
                                     type="button"
+                                    aria-pressed={quickAddLoad === load}
+                                    disabled={isSubmittingQuickAdd}
                                     onClick={() => setQuickAddLoad(load)}
                                     className={`rounded-[5px] px-1.5 py-0.5 text-[11px] font-semibold border capitalize transition-colors cursor-pointer ${
                                       quickAddLoad === load
@@ -1296,6 +1348,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
+                                  disabled={isSubmittingQuickAdd}
                                   onClick={() => requestQuickAddChange(() => resetQuickAdd(null))}
                                   className="text-xs text-[var(--text-secondary)] hover:underline"
                                 >
@@ -1303,12 +1356,13 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={isSubmittingQuickAdd}
                                   onClick={() => requestQuickAddChange(() => {
                                     resetQuickAdd(null);
                                     onAddTask(user.id, col.status);
                                   })}
                                   title="Open full form with details & due date"
-                                  className="text-[11px] font-medium text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+                                  className="text-[11px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                                   style={{ minHeight: 'auto' }}
                                 >
                                   Full form
@@ -1324,6 +1378,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 </button>
                               </div>
                             </div>
+                            {quickAddError && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{quickAddError}</p>}
                           </motion.div>
                         )}
 
@@ -1341,7 +1396,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 aria-label={`${isDropActive ? `Drop in ${col.title}` : `Add or drop a task in ${col.title}`} for ${user.name}`}
                                 className={`flex w-full h-12 cursor-pointer flex-col items-center justify-center rounded-[7px] px-3 py-2 text-center transition-colors ${
                                   isDropActive
-                                    ? 'border border-dashed border-[#1d4ed8] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300'
+                                    ? 'border border-dashed border-[#1d4ed8] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]'
                                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
@@ -1387,7 +1442,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                   {isTaskDropTarget && activeDragInfo && activeDragInfo.taskId !== task.id && (
                                     <motion.div
                                       layoutId="drop-indicator"
-                                      className="absolute -top-1 left-0 right-0 h-0.5 bg-[#1d4ed8] dark:bg-blue-400 z-20 pointer-events-none"
+                                      className="absolute -top-1 left-0 right-0 h-0.5 bg-[var(--accent-ink)] z-20 pointer-events-none"
                                     />
                                   )}
                                   <TaskCard
@@ -1398,6 +1453,9 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                     onUpdateTitle={onUpdateTaskTitle}
                                     onDelete={handleCardDelete}
                                     onMoveStatus={handleMoveStatus}
+                                    onReorder={canEdit ? direction => void handleReorder(task, direction) : undefined}
+                                    canReorderEarlier={reorderOptions.get(task.id)?.earlier}
+                                    canReorderLater={reorderOptions.get(task.id)?.later}
                                     onReschedule={onRescheduleTask}
                                     onAdjustBillableHours={onAdjustBillableHours}
                                     onDuplicateToBoard={onDuplicateTask ? handleCardDuplicate : undefined}
@@ -1470,6 +1528,9 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 onUpdateTitle={onUpdateTaskTitle}
                                 onDelete={handleCardDelete}
                                 onMoveStatus={handleMoveStatus}
+                                onReorder={canEdit ? direction => void handleReorder(task, direction) : undefined}
+                                canReorderEarlier={reorderOptions.get(task.id)?.earlier}
+                                canReorderLater={reorderOptions.get(task.id)?.later}
                                 onReschedule={onRescheduleTask}
                                 onAdjustBillableHours={onAdjustBillableHours}
                                 onDuplicateToBoard={onDuplicateTask ? handleCardDuplicate : undefined}
@@ -1510,22 +1571,23 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
           onClose={() => setPipelinePromptState(null)}
           task={pipelinePromptState?.task || null}
           targetUser={user}
-          onConfirm={({ startDate, estimatedHours, cognitiveLoad, dueDate }) => {
+          onConfirm={async ({ startDate, estimatedHours, cognitiveLoad, dueDate }) => {
             if (!pipelinePromptState) return;
             const { task: pTask, targetStatus, targetIndex } = pipelinePromptState;
-            setPipelinePromptState(null);
             if (targetStatus === 'in_progress') {
               const otherInProgress = tasksByColumn.in_progress.filter(t => t.id !== pTask.id);
               if (otherInProgress.length >= 2) {
+                setPipelinePromptState(null);
                 setShowWipModal(true);
                 return;
               }
             }
-            onMoveTask(pTask.id, user.id, targetStatus, targetIndex, dueDate ?? pTask.dueDate ?? null, {
+            await onMoveTask(pTask.id, user.id, targetStatus, targetIndex, dueDate ?? pTask.dueDate ?? null, {
               startDate,
               estimatedHours,
               cognitiveLoad,
             });
+            setPipelinePromptState(null);
           }}
         />
 
@@ -1576,11 +1638,11 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   t.team === 'design'
               )
           )}
-          onConfirm={(contentDocLink) => {
+          onConfirm={async (contentDocLink) => {
             if (!contentLinkPromptState) return;
             const { task: cTask, targetIndex } = contentLinkPromptState;
+            await onMoveTask(cTask.id, user.id, 'done', targetIndex, undefined, { contentDocLink });
             setContentLinkPromptState(null);
-            onMoveTask(cTask.id, user.id, 'done', targetIndex, undefined, { contentDocLink });
           }}
         />
 
@@ -1610,7 +1672,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
           user={user}
           inProgressTasks={tasksByColumn.in_progress}
           onClose={() => setShowWipModal(false)}
-          onMoveToTodo={taskId => onMoveTask(taskId, user.id, 'todo')}
+          onMoveToTodo={taskId => { void Promise.resolve(onMoveTask(taskId, user.id, 'todo')).catch(() => onDisciplineMismatch?.('Could not move the task. Please try again.')); }}
           onMoveToDone={taskId => validateAndExecuteMove(taskId, 'done')}
         />
       </motion.div>

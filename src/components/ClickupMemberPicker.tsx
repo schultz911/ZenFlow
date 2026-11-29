@@ -92,6 +92,15 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
 
   const totalOptions = 1 + (isLoading ? 0 : filteredMembers.length);
 
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    if (activeIndex >= totalOptions) {
+      setActiveIndex(0);
+      return;
+    }
+    document.getElementById(`${listboxId}-opt-${activeIndex}`)?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, isOpen, listboxId, totalOptions]);
+
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -158,7 +167,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                 setIsOpen(true);
                 setTimeout(() => inputRef.current?.focus(), 50);
               }}
-              className="text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline px-1.5 py-0.5 rounded-[5px] cursor-pointer"
+              className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline px-1.5 py-0.5 rounded-[5px] cursor-pointer"
               style={{ minHeight: 'auto' }}
             >
               Change
@@ -236,7 +245,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-xs transition-colors cursor-pointer ${
                   !selectedMemberId
-                    ? 'bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 font-semibold'
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] font-semibold'
                     : activeIndex === 0
                       ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
@@ -253,7 +262,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
 
               {isLoading ? (
                 <div className="flex items-center justify-center gap-2 py-4 text-xs text-[var(--text-secondary)]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#1d4ed8] dark:text-blue-400" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-ink)]" />
                   <span>Loading ClickUp members...</span>
                 </div>
               ) : filteredMembers.length === 0 ? (
@@ -278,7 +287,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-xs transition-colors cursor-pointer ${
                         isCurrent
-                          ? 'bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 font-semibold'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] font-semibold'
                           : activeIndex === optionIndex
                             ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]'
                             : 'text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
@@ -308,7 +317,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                           )}
                         </div>
                       </div>
-                      {isCurrent && <Check className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0 ml-2" />}
+                      {isCurrent && <Check className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0 ml-2" />}
                     </button>
                   );
                 })
@@ -324,7 +333,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1 text-[#1d4ed8] dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 text-[var(--accent-ink)] hover:underline font-semibold cursor-pointer"
             style={{ minHeight: 'auto' }}
           >
             <RefreshCw className="h-3 w-3" />

@@ -29,14 +29,19 @@
     --border: #dfe3ea;
     --border-subtle: #eceff4;
     --accent: #1d4ed8;
+    --accent-ink: #1d4ed8;
+    --accent-ink-strong: #1d4ed8;
     --accent-hover: #1e40af;
     --accent-soft: #eff4ff;
     --danger: #dc2626;
+    --danger-indicator: oklch(57.7% .245 27.325);
     --danger-soft: rgba(220, 38, 38, 0.07);
     --danger-border: rgba(220, 38, 38, 0.28);
     --danger-ink: #b91c1c;
     --success: #059669;
+    --success-indicator: oklch(59.6% .145 163.225);
     --warning: #b45309;
+    --warning-indicator: oklch(66.6% .179 58.318);
     --radius-panel: 10px;
     --radius-card: 7px;
     --radius-control: 7px;
@@ -61,14 +66,19 @@
     --border: #262b36;
     --border-subtle: #1f242e;
     --accent: #2563eb;
+    --accent-ink: oklch(70.7% .165 254.624);
+    --accent-ink-strong: oklch(80.9% .105 251.813);
     --accent-hover: #1d4ed8;
     --accent-soft: rgba(59, 130, 246, 0.14);
     --danger: #dc2626;
+    --danger-indicator: oklch(70.4% .191 22.216);
     --danger-soft: rgba(220, 38, 38, 0.12);
     --danger-border: rgba(220, 38, 38, 0.36);
     --danger-ink: #fca5a5;
     --success: #34d399;
+    --success-indicator: oklch(76.5% .177 163.223);
     --warning: #fbbf24;
+    --warning-indicator: oklch(82.8% .189 84.429);
     --focus: #60a5fa;
     --shadow-surface: none;
     --shadow-floating: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
@@ -500,14 +510,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
+  html { scroll-behavior: auto !important; }
+  [class*='transition'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity !important;
+    transition-duration: 120ms !important;
   }
+  .animate-spin { animation: none !important; }
   .animate-marquee { animation: none !important; width: 100%; overflow-x: auto; }
   .hold-confirm-fill { transform: none !important; clip-path: inset(0 calc((1 - var(--hold-progress, 0)) * 100%) 0 0); }
+}
+
+@media (pointer: coarse) {
+  .mobile-tap-control, .menu-item { min-height: 44px !important; }
+  .mobile-tap-square, .card-actions button, .icon-button { min-width: 44px !important; min-height: 44px !important; }
 }
 
 .font-flowy {

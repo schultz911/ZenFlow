@@ -41,9 +41,10 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
     setError(null);
   };
 
-  const handleAdd = () => {
+  const handleAdd = (returnFocus = false) => {
     const trimmed = draft.trim();
     if (!trimmed) {
+      restoreFocus.current = returnFocus;
       setIsAdding(false);
       setError(null);
       return;
@@ -57,12 +58,13 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
     }
     setDraft('');
     setError(null);
+    restoreFocus.current = returnFocus;
     setIsAdding(false);
   };
 
   const accentText = accent === 'indigo'
     ? 'text-indigo-700 dark:text-indigo-400'
-    : 'text-[#1d4ed8] dark:text-blue-400';
+    : 'text-[var(--accent-ink)]';
 
   return (
     <div>
@@ -107,7 +109,7 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
               onKeyDown={e => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  handleAdd();
+                  handleAdd(true);
                 } else if (e.key === 'Escape') {
                   e.preventDefault();
                   cancelAdd();
@@ -125,7 +127,7 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
             <button
               type="button"
               data-link-action="add"
-              onClick={handleAdd}
+              onClick={() => handleAdd(true)}
               className="button-primary shrink-0"
             >
               Add
@@ -168,8 +170,11 @@ export const LinkListInput: React.FC<LinkListInputProps> = ({
               {!readOnly && (
                 <button
                   type="button"
-                  onClick={() => onChange(links.filter((_, i) => i !== idx))}
-                  aria-label="Remove link"
+                  onClick={() => {
+                    onChange(links.filter((_, i) => i !== idx));
+                    (addButton.current ?? document.getElementById(id))?.focus();
+                  }}
+                  aria-label={`Remove link ${url}`}
                   className="text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 ml-0.5 cursor-pointer"
                   style={{ minHeight: 'auto' }}
                 >

@@ -5,6 +5,8 @@ import { canReturnTaskOnMemberDeletion } from '../domain/taskTransitions';
 import { User, Task } from '../types';
 import { getUserTag, getTaskAssigneeIds, isTaskAssignedToUser } from '../utils/workload';
 import { AlertTriangle, Trash2, X, Loader2 } from 'lucide-react';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 
 interface DeleteUserModalProps {
   user: User | null;
@@ -24,6 +26,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [returnActiveToPipeline, setReturnActiveToPipeline] = useState(true);
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(isOpen && !returnActiveToPipeline, isDeleting, onClose);
 
   const { userTasks, soleCount, soleActiveTasks, sharedCount, counts } = useMemo(() => {
     if (!user) return { userTasks: [], soleCount: 0, soleActiveTasks: [], sharedCount: 0, counts: { pipeline: 0, todo: 0, in_progress: 0, in_review: 0, done: 0, archived: 0 } };
@@ -53,6 +56,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
+      resetDiscardConfirm();
       setReturnActiveToPipeline(true);
       setDeleteError(null);
     }
@@ -93,10 +97,10 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget && !isDeleting) onClose();
+            if (e.target === e.currentTarget && !isDeleting) requestClose();
           }}
         >
-          <DialogPanel aria-label="Delete team member" onClose={onClose} busy={isDeleting}
+          <DialogPanel aria-label="Delete team member" onClose={requestClose} busy={isDeleting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -105,6 +109,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
             id="delete-user-modal"
             className="w-full max-w-md my-auto overflow-hidden"
           >
+            {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved deletion choice" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
             {/* Header */}
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -118,7 +123,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
               <button
                 type="button"
                 aria-label="Close dialog"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={isDeleting}
                 className="icon-button shrink-0"
               >
@@ -214,7 +219,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
                         <span className="ledger-badge">To Do: {todoCount}</span>
                       )}
                       {inProgressCount > 0 && (
-                        <span className="ledger-badge text-[#1d4ed8] dark:text-blue-400">In Progress: {inProgressCount}</span>
+                        <span className="ledger-badge text-[var(--accent-ink)]">In Progress: {inProgressCount}</span>
                       )}
                       {inReviewCount > 0 && (
                         <span className="ledger-badge text-amber-700 dark:text-amber-400">In Review: {inReviewCount}</span>
@@ -235,7 +240,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
             <div className="dialog-footer">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={isDeleting}
                 className="button-secondary"
               >

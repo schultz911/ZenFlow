@@ -1,6 +1,7 @@
+import { DiscardConfirmation } from '../ui/DiscardConfirmation';
 import { DialogPanel } from '../ui/DialogPanel';
 import { ContentSpecFields, DesignSpecFields } from '../forms/DisciplineSpecFields';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { useAuth, useBoardUi, useClickUp, useWorkspace } from '../../context/DashboardContext';
 import { RoleFilter, TaskDisciplineMetadata } from '../../types';
@@ -56,6 +57,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
   const [needsDesign, setNeedsDesign] = useState(false);
   const [activeTab, setActiveTab] = useState<'brief' | 'specs'>('brief');
   const [showClickupDestination, setShowClickupDestination] = useState(false);
+  const initialRoutingRef = useRef({ cluster: '', needsContent: true, needsDesign: false });
 
   // ClickUp Space / Folder / List state
   const [selectedSpaceId, setSelectedSpaceId] = useState('');
@@ -72,6 +74,10 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
   const [isSubmittingList, setIsSubmittingList] = useState(false);
   const [isLoadingLists, setIsLoadingLists] = useState(false);
   const [clickupActionError, setClickupActionError] = useState<string | null>(null);
+  const [hierarchyError, setHierarchyError] = useState(false);
+  const [typesError, setTypesError] = useState(false);
+  const [hierarchyRetry, setHierarchyRetry] = useState(0);
+  const [typesRetry, setTypesRetry] = useState(0);
 
   // Shared Fields (linked to parent task)
   const [owningClusterId, setOwningClusterId] = useState('');
@@ -146,6 +152,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
 
   const resetForm = () => {
     const defaultRole = initialDiscipline !== 'all' ? initialDiscipline : activeRoleTab;
+    initialRoutingRef.current = { cluster: defaultOwningCluster, needsContent: defaultRole !== 'design', needsDesign: defaultRole === 'design' };
+    setActiveTab('brief');
     if (defaultRole === 'design') {
       setNeedsContent(false);
       setNeedsDesign(true);
@@ -164,6 +172,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
     setIsCreatingList(false);
     setNewListName('');
     setClickupActionError(null);
+    setHierarchyError(false);
+    setTypesError(false);
 
     setOwningClusterId(defaultOwningCluster);
     setTitle('');
@@ -195,18 +205,28 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
     project.trim() ||
     dueDate.trim() ||
     priority !== 'medium' ||
+    owningClusterId !== initialRoutingRef.current.cluster ||
+    needsContent !== initialRoutingRef.current.needsContent ||
+    needsDesign !== initialRoutingRef.current.needsDesign ||
+    selectedSpaceId || selectedFolderId || selectedListId || selectedTaskTypeId ||
+    newSpaceName.trim() || newListName.trim() ||
+    contentType !== 'Blog Post' || assetType !== 'Social Media Banner' ||
     contentSpecifications.trim() ||
     designSpecifications.trim() ||
     sourceContentReferences.length > 0 ||
     brandAssetsReferences.length > 0
   );
+  const closeBrief = () => {
+    setActiveTab('brief');
+    onClose();
+  };
   const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
     isDirty,
     isSubmitting,
-    onClose
+    closeBrief
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isOpen) {
       resetForm();
       resetDiscardConfirm();
@@ -218,25 +238,29 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
     if (!isOpen || !isClickupConnected || !selectedSpaceId) return;
     let cancelled = false;
     setIsLoadingLists(true);
+    setHierarchyError(false);
     getFoldersAndListsForSpace(selectedSpaceId)
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setHierarchyError(true); })
       .finally(() => {
         if (!cancelled) setIsLoadingLists(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [isOpen, isClickupConnected, selectedSpaceId, getFoldersAndListsForSpace]);
+  }, [isOpen, isClickupConnected, selectedSpaceId, getFoldersAndListsForSpace, hierarchyRetry]);
 
   // Fetch ClickUp custom fields when list/space/folder changes
   useEffect(() => {
     if (!isOpen || !isClickupConnected || !selectedListId) return;
+    let cancelled = false;
+    setTypesError(false);
     fetchClickupCustomFields({
       listId: selectedListId,
       spaceId: selectedSpaceId || undefined,
       folderId: selectedFolderId || undefined,
-    }).catch(() => {});
-  }, [isOpen, isClickupConnected, selectedListId, selectedSpaceId, selectedFolderId, fetchClickupCustomFields]);
+    }).catch(() => { if (!cancelled) setTypesError(true); });
+    return () => { cancelled = true; };
+  }, [isOpen, isClickupConnected, selectedListId, selectedSpaceId, selectedFolderId, fetchClickupCustomFields, typesRetry]);
 
   const lastAutoClientRef = useRef('');
   const lastAutoProjectRef = useRef('');
@@ -245,6 +269,9 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
     setSelectedSpaceId(spaceId);
     setSelectedFolderId('');
     setSelectedListId('');
+    setSelectedTaskTypeId('');
+    setHierarchyError(false);
+    setTypesError(false);
     setClickupActionError(null);
     const sp = clickupSpaces.find(s => s.id === spaceId);
     if (sp) {
@@ -262,6 +289,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
   const handleFolderChange = (folderId: string) => {
     setSelectedFolderId(folderId);
     setSelectedListId('');
+    setSelectedTaskTypeId('');
+    setTypesError(false);
     setClickupActionError(null);
     const folder = availableFolders.find(f => f.id === folderId);
     const nextClient = folder ? folder.name : (selectedSpace?.name || '');
@@ -277,6 +306,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
 
   const handleListChange = (listId: string) => {
     setSelectedListId(listId);
+    setSelectedTaskTypeId('');
+    setTypesError(false);
     setClickupActionError(null);
     const list = availableLists.find(l => l.id === listId);
     if (list) {
@@ -327,14 +358,21 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
         selectedFolderId || undefined
       );
       if (created) {
-        await getFoldersAndListsForSpace(selectedSpaceId);
-        setSelectedListId(created.id);
         setProject(created.name);
         if (!client.trim()) {
           setClient(selectedFolder?.name || selectedSpace?.name || '');
         }
         setNewListName('');
         setIsCreatingList(false);
+        try {
+          await getFoldersAndListsForSpace(selectedSpaceId);
+          setSelectedListId(created.id);
+        } catch {
+          setClickupActionError('The list was created, but its contents could not be refreshed. Retry loading folders and lists, then select it.');
+          setHierarchyError(true);
+        }
+      } else {
+        setClickupActionError('Could not create the ClickUp list. Check the connection and try again.');
       }
     } catch (err: any) {
       setClickupActionError(err?.message || 'Failed to create ClickUp list');
@@ -455,7 +493,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
       });
 
       onCreated(title.trim());
-      onClose();
+      closeBrief();
     } catch (err: any) {
       const reason = err instanceof Error ? ` ${err.message}` : '';
       setSubmitError(`Couldn’t create brief.${reason} Your details are still here. Try again.`);
@@ -488,7 +526,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
           {/* Header */}
           <div className="dialog-header">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                 <FilePlus2 className="h-4 w-4" />
               </div>
               <div className="min-w-0">
@@ -578,12 +616,14 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
               <button
                 type="button"
                 role="tab"
+                id="brief-tab-brief"
+                aria-controls="brief-tabpanel"
                 aria-selected={activeTab === 'brief'}
                 tabIndex={activeTab === 'brief' ? 0 : -1}
                 onClick={() => setActiveTab('brief')}
                 className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
                   activeTab === 'brief'
-                    ? 'border-[var(--accent)] text-[#1d4ed8] dark:text-blue-400'
+                    ? 'border-[var(--accent)] text-[var(--accent-ink)]'
                     : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -592,13 +632,15 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
               <button
                 type="button"
                 role="tab"
+                id="brief-tab-specs"
+                aria-controls="brief-tabpanel"
                 aria-selected={activeTab === 'specs'}
                 tabIndex={activeTab === 'specs' ? 0 : -1}
                 disabled={!needsContent && !needsDesign}
                 onClick={() => setActiveTab('specs')}
                 className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   activeTab === 'specs'
-                    ? 'border-[var(--accent)] text-[#1d4ed8] dark:text-blue-400'
+                    ? 'border-[var(--accent)] text-[var(--accent-ink)]'
                     : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -610,23 +652,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
           {/* Scrollable Form Body */}
           <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
             <div ref={formBodyRef} onScroll={updateScrollCue} className="flex-1 overflow-y-auto">
-              <div ref={formContentRef} className="p-5 space-y-5">
-              {showDiscardConfirm && (
-                <div role="alertdialog" aria-label="Discard unsaved brief" className="callout callout-warning space-y-2">
-                  <p className="text-xs font-semibold">Discard unsaved brief?</p>
-                  <p className="text-[11px] opacity-90">
-                    You have unsubmitted brief details that will be lost if you close now.
-                  </p>
-                  <div className="flex gap-2 pt-1">
-                    <button type="button" autoFocus onClick={resetDiscardConfirm} className="button-secondary">
-                      Keep Editing
-                    </button>
-                    <button type="button" onClick={confirmDiscard} className="button-danger-outline">
-                      Discard
-                    </button>
-                  </div>
-                </div>
-              )}
+              <div ref={formContentRef} id="brief-tabpanel" role="tabpanel" aria-labelledby={`brief-tab-${activeTab}`} className="p-5 space-y-5">
+              {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved brief" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
               {submitError && (
                 <div role="alert" className="callout callout-danger flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -781,12 +808,12 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                   className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <FolderKanban className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                    <FolderKanban className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-primary)]">
                       ClickUp Destination (Optional)
                     </span>
                     {selectedSpace && (
-                      <span className="text-[11px] text-[#1d4ed8] dark:text-blue-400 font-medium truncate">
+                      <span className="text-[11px] text-[var(--accent-ink)] font-medium truncate">
                         · {selectedSpace.name}{selectedList ? ` / ${selectedList.name}` : ''}
                       </span>
                     )}
@@ -812,6 +839,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                         {clickupActionError}
                       </div>
                     )}
+                    {hierarchyError && <div role="alert" className="callout callout-danger text-xs">Could not load ClickUp folders and lists. <button type="button" className="underline font-semibold" onClick={() => { setClickupActionError(null); setHierarchyRetry(value => value + 1); }}>Retry</button></div>}
+                    {typesError && <div role="alert" className="callout callout-danger text-xs">Could not load ClickUp task types. <button type="button" className="underline font-semibold" onClick={() => setTypesRetry(value => value + 1)}>Retry</button></div>}
 
                     {isClickupConnected && (
                       <div className="space-y-3">
@@ -828,7 +857,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                                   setIsCreatingSpace(true);
                                   setClickupActionError(null);
                                 }}
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                                 style={{ minHeight: 'auto' }}
                               >
                                 <Plus className="h-3 w-3" />
@@ -898,7 +927,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                                   id="disciplinetaskmodal-clickup-folder"
                                   value={selectedFolderId}
                                   onChange={e => handleFolderChange(e.target.value)}
-                                  disabled={isLoadingLists}
+                                  disabled={isLoadingLists || hierarchyError}
                                   className="field-control pr-8 cursor-pointer"
                                 >
                                   <option value="">Folderless Lists (Direct)</option>
@@ -916,7 +945,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                               <div className="flex items-center justify-between mb-1.5">
                                 <label htmlFor="disciplinetaskmodal-clickup-list" className="field-label !mb-0 flex items-center gap-1.5">
                                   <span>ClickUp List</span>
-                                  {isLoadingLists && <Loader2 className="h-3 w-3 animate-spin text-[#1d4ed8] dark:text-blue-400" />}
+                                  {isLoadingLists && <Loader2 className="h-3 w-3 animate-spin text-[var(--accent-ink)]" />}
                                 </label>
                                 {!isCreatingList && (
                                   <button
@@ -925,7 +954,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                                       setIsCreatingList(true);
                                       setClickupActionError(null);
                                     }}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
                                     style={{ minHeight: 'auto' }}
                                   >
                                     <Plus className="h-3 w-3" />
@@ -970,7 +999,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                                     id="disciplinetaskmodal-clickup-list"
                                     value={selectedListId}
                                     onChange={e => handleListChange(e.target.value)}
-                                    disabled={isLoadingLists}
+                                    disabled={isLoadingLists || hierarchyError}
                                     className="field-control pr-8 cursor-pointer"
                                   >
                                     <option value="">-- Select List --</option>
@@ -992,7 +1021,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                           <div>
                             <label htmlFor="disciplinetaskmodal-clickup-type" className="field-label flex items-center gap-1.5">
                               <span>ClickUp Type Custom Field</span>
-                              {isLoadingTaskTypes && <Loader2 className="h-3 w-3 animate-spin text-[#1d4ed8] dark:text-blue-400" />}
+                              {isLoadingTaskTypes && <Loader2 className="h-3 w-3 animate-spin text-[var(--accent-ink)]" />}
                             </label>
                             <div className="relative">
                               <select

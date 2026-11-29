@@ -1,5 +1,5 @@
 import { normalizeSearchText } from './utils/search';
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { lazy, Suspense, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { DashboardProvider, useAuth, useBoardUi, useWorkspace } from './context/DashboardContext';
 import { Header } from './components/Header';
 import { OverviewBar } from './components/OverviewBar';
@@ -9,7 +9,6 @@ import { SignInModal } from './components/SignInModal';
 import { AddMemberModal } from './components/AddMemberModal';
 import { TaskModal } from './components/TaskModal';
 import { WorkloadModal } from './components/WorkloadModal';
-import { FirestoreModal } from './components/FirestoreModal';
 import { DeleteUserModal } from './components/DeleteUserModal';
 import { BillableHoursModal } from './components/BillableHoursModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -17,7 +16,6 @@ import { MarqueeRibbon } from './components/MarqueeRibbon';
 import { EditUserModal } from './components/EditUserModal';
 import { DuplicateTaskModal } from './components/DuplicateTaskModal';
 import { DeleteTaskModal } from './components/DeleteTaskModal';
-import { AnalyticsModal } from './components/AnalyticsModal';
 import { TeamPipeline } from './components/TeamPipeline';
 import { DisciplineTaskModal } from './components/modals/DisciplineTaskModal';
 import { TaskAssignmentModal } from './components/TaskAssignmentModal';
@@ -31,6 +29,9 @@ import { getTaskAssigneeIds, groupTasksByAssignee, formatTaskStatus, formatDateO
 import { UserPlus, FileText, Palette, Search, Trash2, AlertTriangle, X, Loader2, RotateCcw, Keyboard } from 'lucide-react';
 import { DialogPanel } from './components/ui/DialogPanel';
 import { AnimatePresence } from 'motion/react';
+
+const FirestoreModal = lazy(() => import('./components/FirestoreModal').then(module => ({ default: module.FirestoreModal })));
+const AnalyticsModal = lazy(() => import('./components/AnalyticsModal').then(module => ({ default: module.AnalyticsModal })));
 
 const EMPTY_TASKS: Task[] = [];
 const WORKSPACE_SECTIONS = [
@@ -89,6 +90,14 @@ function DashboardContent() {
   const [workspaceNotice, setWorkspaceNotice] = useState<string | null>(null);
   const [isHoveringDeleteZone, setIsHoveringDeleteZone] = useState(false);
   const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false);
+  const [loadedDialogs, setLoadedDialogs] = useState({ firestore: false, analytics: false });
+  useEffect(() => {
+    if (!firestoreModalOpen && !analyticsModalOpen) return;
+    setLoadedDialogs(previous => ({
+      firestore: previous.firestore || firestoreModalOpen,
+      analytics: previous.analytics || analyticsModalOpen,
+    }));
+  }, [firestoreModalOpen, analyticsModalOpen]);
   const [freePoolOpen, setFreePoolOpen] = useState(false);
   const [sortByPressure, setSortByPressure] = useState(false);
   const [disciplineModalOpen, setDisciplineModalOpen] = useState(false);
@@ -96,7 +105,7 @@ function DashboardContent() {
   const [assignmentPresetUserId, setAssignmentPresetUserId] = useState<string | undefined>(undefined);
   const assignmentFromPipeline = useRef(false);
   const [membersWithWork, setMembersWithWork] = useState(false);
-  const [analyticsMemberJump, setAnalyticsMemberJump] = useState<{ memberId: string } | null>(null);
+  const [analyticsMemberJump, setAnalyticsMemberJump] = useState<{ memberId: string; source?: 'Free Pool' } | null>(null);
   const workspaceScrollRef = useRef<HTMLDivElement>(null);
   const sectionJump = useRef<{ id: string; scrollTop: number } | null>(null);
   const [currentSection, setCurrentSection] = useState<string>(WORKSPACE_SECTIONS[0].id);
@@ -168,13 +177,7 @@ function DashboardContent() {
         setActiveBoardId('all');
       }
     }
-    setTimeout(() => {
-      const el = document.getElementById(`swimlane-${user.id}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.focus({ preventScroll: true });
-      }
-    }, 120);
+    setTimeout(() => setAnalyticsMemberJump({ memberId: user.id, source: 'Free Pool' }), 120);
   }, [activeRoleTab, setActiveRoleTab, activeBoardId, setActiveBoardId]);
 
   // Filters & Search
@@ -366,7 +369,10 @@ function DashboardContent() {
     const team = task.team || users.find(user => user.id === firstId)?.role || 'content';
     return (activeRoleTab === 'all' ? team === 'content' || team === 'design' : team === activeRoleTab);
   }), [filteredTasks, users, activeRoleTab]);
-  const matchingPipelineCount = scopedSearchTasks.filter(task => task.status === 'pipeline').length;
+  const pipelineScopeTasks = useMemo(() => (searchQuery.trim() ? scopedSearchTasks : tasks).filter(
+    task => activeBoardId === 'all' || task.owningClusterId === activeBoardId,
+  ), [searchQuery, scopedSearchTasks, tasks, activeBoardId]);
+  const matchingPipelineCount = pipelineScopeTasks.filter(task => task.status === 'pipeline').length;
   const matchingAssignedCount = scopedSearchTasks.filter(task => task.status !== 'pipeline' && task.status !== 'archived').length;
 
   const roleFilteredUsersRef = useRef(roleFilteredUsers);
@@ -575,12 +581,6 @@ function DashboardContent() {
   }, []);
 
   useEffect(() => {
-    if (!workspaceNotice) return;
-    const timer = setTimeout(() => setWorkspaceNotice(null), 4500);
-    return () => clearTimeout(timer);
-  }, [workspaceNotice]);
-
-  useEffect(() => {
     if (!undoToast) return;
     const timer = setTimeout(() => setUndoToast(null), 6000);
     return () => clearTimeout(timer);
@@ -662,7 +662,7 @@ function DashboardContent() {
     [tasks, moveTask, updateTask]
   );
 
-  const moveQueueTask = async (task: Task, status: TaskStatus, dueDate?: string, contentDocLink?: string) => {
+  const moveQueueTask = async (task: Task, status: TaskStatus, dueDate?: string, contentDocLink?: string, preservePromptOnError = false) => {
     if (!currentUser) return;
     setQueueBusy(true);
     setQueueError(null);
@@ -670,6 +670,7 @@ function DashboardContent() {
       await handleMoveTaskWithUndo(task.id, currentUser.id, status, undefined, dueDate, contentDocLink ? { contentDocLink } : undefined);
       setQueuePrompt(null);
     } catch (error) {
+      if (preservePromptOnError) throw error;
       setQueueError(error instanceof Error ? error.message : 'Could not update the task. Please try again.');
       setQueuePrompt(null);
     } finally {
@@ -763,12 +764,12 @@ function DashboardContent() {
             <span className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
               zen
             </span>
-            <span className="font-flowy text-3xl font-bold text-[#1d4ed8] dark:text-blue-400 ml-0.5 select-none">
+            <span className="font-flowy text-3xl font-bold text-[var(--accent-ink)] ml-0.5 select-none">
               Flow
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <Loader2 className="w-3.5 h-3.5 text-[#1d4ed8] dark:text-blue-400 animate-spin" />
+            <Loader2 className="w-3.5 h-3.5 text-[var(--accent-ink)] animate-spin" />
             <span>Verifying session...</span>
           </div>
         </div>
@@ -926,11 +927,11 @@ function DashboardContent() {
           {searchQuery.trim() && (
             <div className="mb-4 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex min-w-0 items-center gap-2 text-[var(--text-secondary)]">
-                <Search className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                <Search className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
                 <span className="min-w-0 wrap-anywhere tabular-nums">
                   {activeBoardId === 'all' ? 'All clusters' : 'Selected cluster'} · Results for &ldquo;<bdi className="font-semibold text-[var(--text-primary)]">{searchQuery.trim()}</bdi>&rdquo;:{' '}
-                  <span className="font-semibold text-[#1d4ed8] dark:text-blue-400">{matchingPipelineCount} pipeline brief{matchingPipelineCount === 1 ? '' : 's'}</span> ·{' '}
-                  <span className="font-semibold text-[#1d4ed8] dark:text-blue-400">{matchingAssignedCount} assigned task{matchingAssignedCount === 1 ? '' : 's'}</span> · {roleFilteredUsers.length} member{roleFilteredUsers.length === 1 ? '' : 's'}.
+                  <span className="font-semibold text-[var(--accent-ink)]">{matchingPipelineCount} pipeline brief{matchingPipelineCount === 1 ? '' : 's'}</span> ·{' '}
+                  <span className="font-semibold text-[var(--accent-ink)]">{matchingAssignedCount} assigned task{matchingAssignedCount === 1 ? '' : 's'}</span> · {roleFilteredUsers.length} member{roleFilteredUsers.length === 1 ? '' : 's'}.
                 </span>
               </div>
 
@@ -967,7 +968,7 @@ function DashboardContent() {
           )}
 
           {workspaceNotice && (
-            <div className="callout callout-warning mb-4 flex items-center justify-between gap-2">
+            <div role="alert" className="callout callout-warning fixed bottom-16 right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center justify-between gap-2 sm:bottom-4 sm:max-w-sm">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
                 <span className="font-medium">{workspaceNotice}</span>
@@ -1005,7 +1006,7 @@ function DashboardContent() {
           </div>
           <TeamPipeline
             roleFilter={activeRoleTab}
-            tasks={searchQuery.trim() ? scopedSearchTasks : tasks}
+            tasks={pipelineScopeTasks}
             users={users}
             globalSearch={searchQuery}
             assignmentNotice={assignmentNotice?.fromPipeline ? assignmentNotice : null}
@@ -1026,11 +1027,11 @@ function DashboardContent() {
             <div className="ledger-frame flex flex-col items-center justify-center p-12 text-center">
               <div className="flex h-10 w-10 items-center justify-center rounded-[7px] bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-secondary)] mb-3">
                 {searchQuery.trim() ? (
-                  <Search className="h-5 w-5 text-[#1d4ed8] dark:text-blue-400" />
+                  <Search className="h-5 w-5 text-[var(--accent-ink)]" />
                 ) : activeRoleTab === 'design' ? (
-                  <Palette className="h-5 w-5 text-[#1d4ed8] dark:text-blue-400" />
+                  <Palette className="h-5 w-5 text-[var(--accent-ink)]" />
                 ) : (
-                  <FileText className="h-5 w-5 text-[#1d4ed8] dark:text-blue-400" />
+                  <FileText className="h-5 w-5 text-[var(--accent-ink)]" />
                 )}
               </div>
               <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -1092,7 +1093,7 @@ function DashboardContent() {
 
                 return (
                   <div key={user.id} className={`scroll-mt-16 ${!isRevealed && membersWithWork && !memberHasVisibleWork(user.id) ? 'sm:hidden' : ''}`}>
-                    {isRevealed && <p className="mb-1 text-xs text-[var(--text-secondary)]">Shown from Analytics until you change a board filter or search.</p>}
+                    {isRevealed && <p className="mb-1 text-xs text-[var(--text-secondary)]">Shown from {analyticsMemberJump?.source ?? 'Analytics'} until you change a board filter or search.</p>}
                     <Swimlane
                       user={user}
                       tasks={(isRevealed ? allTasksByUserId : tasksByUserId).get(user.id) || EMPTY_TASKS}
@@ -1169,18 +1170,27 @@ function DashboardContent() {
           onConfirmDelete={deleteUser}
         />
 
-        <FirestoreModal
-          isOpen={firestoreModalOpen}
-          onClose={() => setFirestoreModalOpen(false)}
-        />
+        {(firestoreModalOpen || loadedDialogs.firestore) && (
+          <ErrorBoundary fallback={firestoreModalOpen ? <div role="alert" className="free-pool-panel fixed bottom-4 left-4 z-50 flex items-center gap-3 p-3 text-xs">Could not load database settings. Reload the workspace to try again.<button type="button" className="button-secondary" onClick={() => setFirestoreModalOpen(false)}>Dismiss</button></div> : null}>
+            <Suspense fallback={<div role="status" className="fixed bottom-4 left-4 z-50 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs">Loading database settings…</div>}>
+              <FirestoreModal isOpen={firestoreModalOpen} onClose={() => setFirestoreModalOpen(false)} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
 
 
 
-        <AnalyticsModal
-          isOpen={analyticsModalOpen}
-          onClose={() => setAnalyticsModalOpen(false)}
-          onJumpToMember={member => setAnalyticsMemberJump({ memberId: member.id })}
-        />
+        {(analyticsModalOpen || loadedDialogs.analytics) && (
+          <ErrorBoundary fallback={analyticsModalOpen ? <div role="alert" className="free-pool-panel fixed bottom-4 left-4 z-50 flex items-center gap-3 p-3 text-xs">Could not load analytics. Reload the workspace to try again.<button type="button" className="button-secondary" onClick={() => setAnalyticsModalOpen(false)}>Dismiss</button></div> : null}>
+            <Suspense fallback={<div role="status" className="fixed bottom-4 left-4 z-50 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs">Loading analytics…</div>}>
+              <AnalyticsModal
+                isOpen={analyticsModalOpen}
+                onClose={() => setAnalyticsModalOpen(false)}
+                onJumpToMember={member => setAnalyticsMemberJump({ memberId: member.id })}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        )}
 
         <EditUserModal
           isOpen={Boolean(editingUser)}
@@ -1212,8 +1222,8 @@ function DashboardContent() {
           onCreated={setCreatedBrief}
         />
 
-        <ContentLinkPromptModal isOpen={queuePrompt?.kind === 'link'} task={queuePrompt?.task || null} onClose={() => setQueuePrompt(null)} hasSiblingDesignTask={Boolean(queuePrompt?.task.parentTaskId && tasks.some(t => t.id !== queuePrompt.task.id && t.parentTaskId === queuePrompt.task.parentTaskId && t.team === 'design'))} onConfirm={link => { if (queuePrompt) void moveQueueTask(queuePrompt.task, queuePrompt.status, undefined, link); }} />
-        <DeadlineDemandModal isOpen={queuePrompt?.kind === 'deadline'} task={queuePrompt?.task || null} targetStatus={queuePrompt?.status || null} targetUserName={currentUser?.name} onCancel={() => setQueuePrompt(null)} onConfirm={(_id, date) => { if (!queuePrompt) return; if (queuePrompt.status === 'in_progress' && myActiveTasks.filter(item => item.status === 'in_progress' && item.id !== queuePrompt.task.id).length >= 2) { setQueuePrompt({ ...queuePrompt, kind: 'wip' }); return; } void moveQueueTask(queuePrompt.task, queuePrompt.status, date); }} />
+        <ContentLinkPromptModal isOpen={queuePrompt?.kind === 'link'} task={queuePrompt?.task || null} onClose={() => setQueuePrompt(null)} hasSiblingDesignTask={Boolean(queuePrompt?.task.parentTaskId && tasks.some(t => t.id !== queuePrompt.task.id && t.parentTaskId === queuePrompt.task.parentTaskId && t.team === 'design'))} onConfirm={link => queuePrompt ? moveQueueTask(queuePrompt.task, queuePrompt.status, undefined, link, true) : undefined} />
+        <DeadlineDemandModal isOpen={queuePrompt?.kind === 'deadline'} task={queuePrompt?.task || null} targetStatus={queuePrompt?.status || null} targetUserName={currentUser?.name} onCancel={() => setQueuePrompt(null)} onConfirm={(_id, date) => { if (!queuePrompt) return; if (queuePrompt.status === 'in_progress' && myActiveTasks.filter(item => item.status === 'in_progress' && item.id !== queuePrompt.task.id).length >= 2) { setQueuePrompt({ ...queuePrompt, kind: 'wip' }); return; } return moveQueueTask(queuePrompt.task, queuePrompt.status, date, undefined, true); }} />
         <WipLimitModal isOpen={queuePrompt?.kind === 'wip'} user={currentUser} inProgressTasks={myActiveTasks.filter(task => task.status === 'in_progress')} onClose={() => setQueuePrompt(null)} />
         <TaskAssignmentModal
           isOpen={Boolean(selectedTaskForAssignment)}
@@ -1258,7 +1268,7 @@ function DashboardContent() {
                   setWorkspaceNotice(err instanceof Error ? err.message : 'Could not undo the last action. Check the task’s current state before trying again.');
                 });
               }}
-              className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink-strong)] hover:bg-blue-100 dark:hover:bg-blue-500/25 shrink-0 cursor-pointer"
               style={{ minHeight: 'auto' }}
             >
               <RotateCcw className="h-3 w-3" />
@@ -1299,7 +1309,7 @@ function DashboardContent() {
               >
                 <div className="dialog-header">
                   <div className="flex items-center gap-2">
-                    <Keyboard className="h-4 w-4 text-[#1d4ed8] dark:text-blue-400" />
+                    <Keyboard className="h-4 w-4 text-[var(--accent-ink)]" />
                     <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">Keyboard Shortcuts</h2>
                   </div>
                   <button

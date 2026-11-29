@@ -98,7 +98,7 @@ export const CrossUserDropModal: React.FC<CrossUserDropModalProps> = ({
                       : 'opacity-45 cursor-not-allowed bg-[var(--surface-subtle)]'
                   }`}
                 >
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400 mt-0.5">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-ink)] mt-0.5">
                     <ArrowLeftRight className="h-3.5 w-3.5" />
                   </div>
                   <div className="min-w-0">

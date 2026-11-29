@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Timer, X, Clock, Plus, Minus, RotateCcw, Check, AlertCircle } from 'lucide-react';
 import { Task } from '../types';
 import { getTaskBillableMs, formatBillableHours, formatBillableDetailed, formatTaskStatus } from '../utils/workload';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 
 interface BillableHoursModalProps {
   isOpen: boolean;
@@ -40,6 +42,10 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
   const hoursInputRef = useRef<HTMLInputElement>(null);
   const initializedTaskRef = useRef<string | null>(null);
   const initialTaskVersionRef = useRef<string | undefined>(undefined);
+  const initialMinutes = useRef(0);
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
+    isOpen && (hours * 60 + minutes !== initialMinutes.current || Boolean(reason.trim())), isSubmitting, onClose,
+  );
 
   // Derive initial values when task changes or modal opens
   useEffect(() => {
@@ -53,6 +59,8 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
     if (isOpen && task) {
       const currentMs = getTaskBillableMs(task);
       const totalMinutes = Math.round(currentMs / 60000);
+      initialMinutes.current = totalMinutes;
+      resetDiscardConfirm();
       setHours(Math.floor(totalMinutes / 60));
       setMinutes(totalMinutes % 60);
       setReason('');
@@ -120,10 +128,10 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget && !isSubmitting) onClose();
+            if (e.target === e.currentTarget && !isSubmitting) requestClose();
           }}
         >
-          <DialogPanel aria-label="Adjust billable hours" onClose={onClose} busy={isSubmitting}
+          <DialogPanel aria-label="Adjust billable hours" onClose={requestClose} busy={isSubmitting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -134,7 +142,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
             {/* Header */}
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <Timer className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -149,7 +157,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
               <button
                 aria-label="Close dialog"
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={isSubmitting}
                 className="icon-button shrink-0"
               >
@@ -158,6 +166,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
             </div>
 
             <form onSubmit={handleSubmit}>
+              {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved time adjustment" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
               <div className="p-5 space-y-4">
                 {saveError && (
                   <div role="alert" className="callout callout-danger flex items-start gap-2">
@@ -179,7 +188,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                     </span>
                   </div>
                   {task.status === 'in_progress' ? (
-                    <span className="rounded-[5px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 px-2 py-0.5 text-[11px] font-semibold shrink-0">
+                    <span className="rounded-[5px] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] px-2 py-0.5 text-[11px] font-semibold shrink-0">
                       Active in progress
                     </span>
                   ) : (
@@ -256,7 +265,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                         style={{ minHeight: '28px' }}
                       >
                         {preset.minutes > 0 ? (
-                          <Plus aria-hidden="true" className="h-2.5 w-2.5 text-[#1d4ed8] dark:text-blue-400" />
+                          <Plus aria-hidden="true" className="h-2.5 w-2.5 text-[var(--accent-ink)]" />
                         ) : (
                           <Minus aria-hidden="true" className="h-2.5 w-2.5 text-amber-700 dark:text-amber-400" />
                         )}
@@ -279,7 +288,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                         onClick={() => setReason(item)}
                         className={`rounded-[5px] px-2 py-0.5 text-[11px] font-medium border transition-colors cursor-pointer ${
                           reason === item
-                            ? 'bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 border-[var(--accent)]'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] border-[var(--accent)]'
                             : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
                         }`}
                         style={{ minHeight: '26px' }}
@@ -304,7 +313,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
               <div className="dialog-footer">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={requestClose}
                   disabled={isSubmitting}
                   className="button-secondary"
                 >

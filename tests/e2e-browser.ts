@@ -867,9 +867,11 @@ try {
     await queue.getByRole('button', { name: /Start Product Architecture Blog Series/ }).click();
     await page.getByRole('dialog', { name: 'Work in progress limit' }).waitFor();
     await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Work in progress limit' }).waitFor({ state: 'detached' });
     await queue.getByRole('button', { name: /Complete Homepage Narrative Rewrite/ }).click();
     await page.getByRole('dialog', { name: 'Attach content document link' }).waitFor();
     await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Attach content document link' }).waitFor({ state: 'detached' });
     await queue.getByRole('button', { name: 'Show fewer tasks' }).click();
     await context.close();
   }
@@ -1023,6 +1025,15 @@ try {
     await member.getByRole('button', { name: /Design/ }).click();
     assert.equal(await member.getByRole('button', { name: /Design/ }).getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('Escape');
+    const memberDiscard = member.getByRole('alertdialog', { name: 'Discard unsaved member' });
+    await memberDiscard.waitFor();
+    assert.equal(await memberDiscard.getByRole('button', { name: 'Keep Editing' }).evaluate(el => el === document.activeElement), true);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.equal(await memberDiscard.getByRole('button', { name: 'Keep Editing' }).evaluate(el => el === document.activeElement), true, 'Confirmation must contain keyboard focus');
+    await page.keyboard.press('Escape');
+    assert.equal(await memberDiscard.isVisible(), true, 'A second Escape must not discard the member draft');
+    await memberDiscard.getByRole('button', { name: 'Discard', exact: true }).click();
     await member.waitFor({ state: 'detached' });
     await page.locator('#member-actions-btn-u-content').click();
     await page.locator('#member-actions-menu-u-content').getByRole('menuitem', { name: 'Edit Member Profile' }).click();
@@ -1034,6 +1045,7 @@ try {
     assert.equal(await editMember.locator('#toggle-edituser-admin-privilege').isChecked(), false);
     assert.equal(await editMember.getByRole('button', { name: /Accounts/ }).getAttribute('aria-pressed'), 'true');
     await page.keyboard.press('Escape');
+    await editMember.getByRole('alertdialog', { name: 'Discard unsaved member changes' }).getByRole('button', { name: 'Discard', exact: true }).click();
     await editMember.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'View Analytics' }).click();
     const analytics = page.getByRole('dialog', { name: 'Workspace analytics' });
@@ -1064,6 +1076,8 @@ try {
     await context.close();
   }
   await import('./ui-draft-regression.mjs');
+  await import('./ui-polish-regression.mjs');
+  await import('./ui-audit-regression.mjs');
   assert.deepEqual(pageErrors, [], `Uncaught page errors:\n${pageErrors.join('\n')}`);
   assert.deepEqual(consoleErrors, [], `Console errors:\n${consoleErrors.join('\n')}`);
 } finally {

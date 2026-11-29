@@ -137,7 +137,7 @@ export const HoldToPurgeButton: React.FC<HoldToPurgeButtonProps> = ({
               setTypedPhrase('');
               setTypeFeedback(null);
             }}
-            className="text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer"
+            className="text-[11px] font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
           >
             {showTypeConfirm ? 'Use 5-second hold instead' : 'Prefer typing PURGE to confirm?'}
           </button>

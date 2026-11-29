@@ -353,7 +353,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                           aria-label={`Assign brief for ${user.name}`}
                           aria-haspopup={matchingBriefs.length > 1 ? 'menu' : undefined}
                           aria-expanded={matchingBriefs.length > 1 ? pickerUserId === user.id : undefined}
-                          className="free-pool-row-action mobile-tap-control sm:min-h-0 flex shrink-0 items-center gap-1 rounded-[6px] bg-[var(--accent-soft)] px-2 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 cursor-pointer"
+                          className="free-pool-row-action mobile-tap-control sm:min-h-0 flex shrink-0 items-center gap-1 rounded-[6px] bg-[var(--accent-soft)] px-2 text-[11px] font-semibold text-[var(--accent-ink-strong)] hover:bg-blue-100 dark:hover:bg-blue-500/25 cursor-pointer"
                         >
                           <span>Assign brief{matchingBriefs.length > 1 ? ` (${matchingBriefs.length})` : ''}</span>
                         </button>

@@ -1,5 +1,7 @@
 import { DialogPanel } from './ui/DialogPanel';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth, useClickUp, useWorkspace } from '../context/DashboardContext';
 import { isSuperadmin as isSuperadminUser } from '../domain/permissions';
@@ -78,9 +80,21 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
   const [remapDeleteSource, setRemapDeleteSource] = useState(false);
   const [isRemapping, setIsRemapping] = useState(false);
   const [remapStatusMessage, setRemapStatusMessage] = useState<string | null>(null);
+  const initialDraft = useRef('');
+  const initializedUser = useRef<string | null>(null);
+  const draft = JSON.stringify({ name, email, role, isAdminPrivilege, isBusinessLead, isCD, isClusterLead, isTeamLead, selectedCDId, selectedClusterLeadId, clickupUserId, clickupUsername });
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
+    isOpen && Boolean(initialDraft.current) && (draft !== initialDraft.current || Boolean(remapSourceUserId) || remapDeleteSource),
+    isSubmitting || isRemapping, onClose,
+  );
 
   // Sync state whenever user changes or modal opens
   useEffect(() => {
+    if (!isOpen || !user) { initializedUser.current = null; return; }
+    if (initializedUser.current === user.id) return;
+    initializedUser.current = user.id;
+    initialDraft.current = JSON.stringify({ name: user.name, email: user.email, role: user.role, isAdminPrivilege: Boolean(user.isAdministrator || user.role === 'administrator'), isBusinessLead: Boolean(user.isBusinessLead || user.designation === 'business_lead' || user.designation === 'Business Lead'), isCD: Boolean(user.isCreativeDirector), isClusterLead: Boolean(user.isClusterLead), isTeamLead: Boolean(user.isTeamLead || user.designation === 'team_lead' || user.designation === 'Team Lead'), selectedCDId: user.creativeDirectorId || '', selectedClusterLeadId: user.clusterLeadId || '', clickupUserId: user.clickupUserId || '', clickupUsername: user.clickupUsername || '' });
+    resetDiscardConfirm();
     if (user && isOpen) {
       setName(user.name);
       setEmail(user.email);
@@ -100,7 +114,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       setRemapDeleteSource(false);
       setRemapStatusMessage(null);
     }
-  }, [user, isOpen]);
+  }, [user, isOpen, resetDiscardConfirm]);
 
   const isTargetSuperadmin = isSuperadminUser(user);
   const cleanCurrentEmail = email.trim().toLowerCase();
@@ -242,10 +256,10 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget && !isSubmitting && !isRemapping) onClose();
+            if (e.target === e.currentTarget && !isSubmitting && !isRemapping) requestClose();
           }}
         >
-          <DialogPanel aria-label="Edit team member" onClose={onClose} busy={isSubmitting || isRemapping}
+          <DialogPanel aria-label="Edit team member" onClose={requestClose} busy={isSubmitting || isRemapping}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -257,7 +271,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
             {/* Header */}
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <UserCog className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -272,7 +286,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
               <button
                 type="button"
                 aria-label="Close dialog"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={isSubmitting || isRemapping}
                 className="icon-button shrink-0"
               >
@@ -282,6 +296,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
 
             {/* Form Body */}
             <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+              {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved member changes" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
               <div className="p-5 overflow-y-auto flex-1 space-y-4">
                 {error && (
                   <div role="alert" className="callout callout-danger">
@@ -426,7 +441,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                       className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer text-left"
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <ArrowRightLeft className="w-3.5 h-3.5 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+                        <ArrowRightLeft className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
                         <span>Task Remapping Tool</span>
                       </span>
                       <span className="text-[11px] font-medium text-[var(--text-secondary)] shrink-0">
@@ -516,7 +531,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
               <div className="dialog-footer">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={requestClose}
                   disabled={isSubmitting || isRemapping}
                   className="button-secondary"
                 >

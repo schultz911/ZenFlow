@@ -99,7 +99,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
                     {task.title}
                   </dd>
                   {task.isSubtask && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#1d4ed8] dark:text-blue-400 font-medium mt-1">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--accent-ink)] font-medium mt-1">
                       <CornerDownRight className="h-3 w-3 shrink-0" />
                       <span className="truncate">Subtask of: {task.parentTaskTitle || 'Parent Task'}</span>
                     </div>

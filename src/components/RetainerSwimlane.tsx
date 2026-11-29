@@ -265,7 +265,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
                     <button type="button" onClick={() => onCreateSubtask(task)}
                       title="Create and schedule a subtask from this ongoing item"
                       aria-label={`Create subtask from ${task.title}`}
-                      className="mobile-tap-control sm:min-h-0 inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 cursor-pointer">
+                      className="mobile-tap-control sm:min-h-0 inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink-strong)] hover:bg-blue-100 dark:hover:bg-blue-500/25 cursor-pointer">
                       <CopyPlus className="h-3 w-3 shrink-0" /> Subtask
                     </button>
                   )}

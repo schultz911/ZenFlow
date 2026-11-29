@@ -130,7 +130,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               <span className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
                 zen
               </span>
-              <span className="font-flowy text-2xl font-bold text-[#1d4ed8] dark:text-blue-400 ml-0.5 select-none">
+              <span className="font-flowy text-2xl font-bold text-[var(--accent-ink)] ml-0.5 select-none">
                 Flow
               </span>
             </div>
@@ -157,7 +157,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   <span
                     className={`tabular-nums text-[11px] font-semibold ${
                       isActive
-                        ? 'text-[#1d4ed8] dark:text-blue-400'
+                        ? 'text-[var(--accent-ink)]'
                         : 'text-[var(--text-muted)]'
                     }`}
                   >
@@ -167,7 +167,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                     <motion.span
                       layoutId="active-role-tab-rule"
                       transition={{ duration: 0.18, ease: [0.2, 0.7, 0.2, 1] }}
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[#1d4ed8] dark:bg-blue-400"
+                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-ink)]"
                     />
                   )}
                 </button>
@@ -197,7 +197,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               <span
                 className={`h-2 w-2 rounded-full ${
                   syncStatus === 'connected'
-                    ? 'bg-emerald-600 dark:bg-emerald-400'
+                    ? 'bg-[var(--success-indicator)]'
                     : 'bg-amber-500'
                 }`}
               />
@@ -339,7 +339,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                       <div className="mb-1 border-b border-[var(--border-subtle)] pb-1.5">
                         <div className="flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold text-[var(--text-secondary)]">
                           <span>Pending Access</span>
-                          <span className="tabular-nums text-[#1d4ed8] dark:text-blue-400">{accessRequests.length}</span>
+                          <span className="tabular-nums text-[var(--accent-ink)]">{accessRequests.length}</span>
                         </div>
                         {dismissError && <p role="alert" className="text-xs text-red-600 px-2">{dismissError}</p>}
                         <div className="max-h-48 overflow-y-auto space-y-1 px-1">
@@ -393,7 +393,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                         }}
                         className="menu-item"
                       >
-                        <UserPlus className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                        <UserPlus className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                         <span>Add Team Member</span>
                       </button>
                     )}
@@ -410,7 +410,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                         className="menu-item justify-between cursor-pointer"
                       >
                         <span className="flex items-center gap-2">
-                          <ListChecks className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                          <ListChecks className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                           <span>Workspace Setup</span>
                         </span>
                         {!isClickupConnected && (
@@ -431,7 +431,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                       }}
                       className="menu-item cursor-pointer"
                     >
-                      <Database className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                      <Database className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                       <span>Database &amp; Compliance</span>
                     </button>
 
@@ -447,7 +447,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                         className="menu-item justify-between cursor-pointer"
                       >
                         <span className="flex items-center gap-2">
-                          <Keyboard className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                          <Keyboard className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                           <span>Keyboard Shortcuts</span>
                         </span>
                         <kbd className="ledger-badge font-mono !py-0">?</kbd>
@@ -464,7 +464,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                       }}
                       className="menu-item cursor-pointer"
                     >
-                      <CircleHelp aria-hidden="true" className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                      <CircleHelp aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                       <span>Help</span>
                     </button>
 
@@ -507,11 +507,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span className={`tabular-nums text-[11px] ${isActive ? 'text-[#1d4ed8] dark:text-blue-400' : 'text-[var(--text-muted)]'}`}>
+                  <span className={`tabular-nums text-[11px] ${isActive ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'}`}>
                     {tab.count}
                   </span>
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#1d4ed8] dark:bg-blue-400" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-ink)]" />
                   )}
                 </button>
               );

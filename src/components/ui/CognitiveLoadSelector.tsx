@@ -29,7 +29,7 @@ export const CognitiveLoadSelector: React.FC<CognitiveLoadSelectorProps> = ({
     <div>
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <span className="field-label !mb-0 flex items-center gap-1.5">
-          <Brain aria-hidden="true" className="h-3 w-3 text-[#1d4ed8] dark:text-blue-400" />
+          <Brain aria-hidden="true" className="h-3 w-3 text-[var(--accent-ink)]" />
           <span>
             {label} {required && <span className="text-red-600 dark:text-red-400">*</span>}
           </span>
@@ -68,10 +68,10 @@ export const CognitiveLoadSelector: React.FC<CognitiveLoadSelectorProps> = ({
                   aria-hidden="true"
                   className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                     level === 'high'
-                      ? 'bg-red-600 dark:bg-red-400'
+                      ? 'bg-[var(--danger-indicator)]'
                       : level === 'medium'
-                        ? 'bg-amber-600 dark:bg-amber-400'
-                        : 'bg-emerald-600 dark:bg-emerald-400'
+                        ? 'bg-[var(--warning-indicator)]'
+                        : 'bg-[var(--success-indicator)]'
                   }`}
                 />
                 <span>{level}</span>

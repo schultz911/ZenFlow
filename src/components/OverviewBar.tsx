@@ -349,7 +349,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
         <div className="relative flex-1 min-w-[200px] sm:flex-none sm:w-80">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--text-muted)]">
             {isSearchPending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1d4ed8] dark:text-blue-400" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-ink)]" />
             ) : (
               <Search className="h-3.5 w-3.5" />
             )}
@@ -426,12 +426,12 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                       }}
                       className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left hover:bg-[var(--surface-subtle)] cursor-pointer ${
                         activeBoardId === 'all'
-                          ? 'text-[#1d4ed8] dark:text-blue-400 font-semibold'
+                          ? 'text-[var(--accent-ink)] font-semibold'
                           : 'text-[var(--text-primary)]'
                       }`}
                     >
                       <span>All Clusters (Superadmin)</span>
-                      {activeBoardId === 'all' && <Check className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />}
+                      {activeBoardId === 'all' && <Check className="h-3.5 w-3.5 text-[var(--accent-ink)]" />}
                     </button>
                   )}
                   {creativeDirectors.map(cd => (
@@ -445,12 +445,12 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                       }}
                       className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left hover:bg-[var(--surface-subtle)] cursor-pointer ${
                         activeBoardId === cd.id
-                          ? 'text-[#1d4ed8] dark:text-blue-400 font-semibold'
+                          ? 'text-[var(--accent-ink)] font-semibold'
                           : 'text-[var(--text-primary)]'
                       }`}
                     >
                       <span className="truncate">{cd.name}&apos;s Team</span>
-                      {activeBoardId === cd.id && <Check className="h-3.5 w-3.5 shrink-0 text-[#1d4ed8] dark:text-blue-400" />}
+                      {activeBoardId === cd.id && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />}
                     </button>
                   ))}
                 </div>
@@ -499,7 +499,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   }}
                   className="menu-item cursor-pointer"
                 >
-                  <BarChart3 className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                  <BarChart3 className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                   <span>View Analytics</span>
                 </button>
                 <div role="separator" className="my-1 border-t border-[var(--border-subtle)]" />
@@ -524,7 +524,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   }}
                   className="menu-item cursor-pointer"
                 >
-                  <FileCode className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                  <FileCode className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                   <span>Export JSON Audit</span>
                 </button>
                 {canManageMembers && (<button
@@ -550,7 +550,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
             title="Open executive workspace analytics modal (Shortcut: a)"
             className="hidden sm:inline-flex button-secondary mobile-tap-control"
           >
-            <BarChart3 className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+            <BarChart3 className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
             <span>View Analytics</span>
           </button>
 
@@ -605,7 +605,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   }}
                   className="menu-item cursor-pointer"
                 >
-                  <FileCode className="h-3.5 w-3.5 text-[#1d4ed8] dark:text-blue-400" />
+                  <FileCode className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
                   <span>Export JSON Audit</span>
                 </button>
                 {canManageMembers && (<button

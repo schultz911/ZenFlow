@@ -46,6 +46,91 @@ const DISCIPLINE_ICONS: Record<string, React.FC<{ className?: string }>> = {
   design: Palette,
 };
 
+function PipelineScrollControls({ rowRef, tasks }: { rowRef: React.RefObject<HTMLDivElement | null>; tasks: Task[] }) {
+  const [page, setPage] = useState({ first: 0, last: 0, hasPrevious: false });
+  const [hasMoreCards, setHasMoreCards] = useState(false);
+  const nextCardsRef = useRef<HTMLButtonElement>(null);
+  const updateScrollCue = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const hasMore = row.scrollWidth - row.clientWidth - row.scrollLeft > 2;
+    if (!hasMore && document.activeElement === nextCardsRef.current) row.focus({ preventScroll: true });
+    setHasMoreCards(hasMore);
+    const { left, right } = row.getBoundingClientRect();
+    const cards = row.children;
+    let low = 0;
+    let high = cards.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (cards[mid].getBoundingClientRect().left < left - 2) low = mid + 1;
+      else high = mid;
+    }
+    const firstIndex = low;
+    low = 0;
+    high = cards.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (cards[mid].getBoundingClientRect().right <= right + 2) low = mid + 1;
+      else high = mid;
+    }
+    const lastIndex = low - 1;
+    const first = firstIndex <= lastIndex ? firstIndex + 1 : 0;
+    const last = firstIndex <= lastIndex ? lastIndex + 1 : 0;
+    const hasPrevious = row.scrollLeft > 2;
+    setPage(previous => previous.first === first && previous.last === last && previous.hasPrevious === hasPrevious
+      ? previous : { first, last, hasPrevious });
+  }, [rowRef]);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    updateScrollCue();
+    row.addEventListener('scroll', updateScrollCue);
+    const observer = new ResizeObserver(updateScrollCue);
+    observer.observe(row);
+    Array.from(row.children).forEach(card => observer.observe(card));
+    return () => { row.removeEventListener('scroll', updateScrollCue); observer.disconnect(); };
+  }, [rowRef, tasks, updateScrollCue]);
+
+  const scrollCards = (direction: -1 | 1) => {
+    const row = rowRef.current;
+    if (!row) return;
+    const { left, right } = row.getBoundingClientRect();
+    const cards = Array.from(row.children);
+    const firstVisible = cards.findIndex(card => card.getBoundingClientRect().left >= left - 2);
+    const pageSize = Math.max(1, page.last - page.first + 1);
+    const target = direction === 1
+      ? cards.find(card => card.getBoundingClientRect().right > right + 2)
+      : cards[Math.max(0, firstVisible - pageSize)];
+    const padding = parseFloat(getComputedStyle(row).scrollPaddingLeft) || 0;
+    row.scrollBy({
+      left: target ? target.getBoundingClientRect().left - left - padding : direction * row.clientWidth,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
+
+  return <>
+    {(hasMoreCards || page.hasPrevious) && (
+      <div className="hidden items-center justify-end gap-2 px-3 pb-2 sm:flex">
+        <span className="text-xs tabular-nums text-[var(--text-secondary)]" aria-live="polite">
+          {page.first > 0 ? `${page.first}–${page.last} of ${tasks.length}` : `${tasks.length} briefs`}
+        </span>
+        <button type="button" className="icon-button aria-disabled:opacity-40" aria-label="Previous Pipeline cards" aria-disabled={!page.hasPrevious}
+          onClick={() => { if (page.hasPrevious) scrollCards(-1); }}><ChevronLeft aria-hidden="true" className="h-4 w-4" /></button>
+        <button type="button" className="icon-button aria-disabled:opacity-40" aria-label="Next Pipeline cards" aria-disabled={!hasMoreCards}
+          onClick={() => { if (hasMoreCards) scrollCards(1); }}><ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
+      </div>
+    )}
+    {hasMoreCards && (
+      <div className="flex justify-end px-3 pb-2 sm:hidden">
+        <button ref={nextCardsRef} type="button" onClick={() => scrollCards(1)} className="button-secondary mobile-tap-control">
+          Next cards <ChevronRight aria-hidden="true" className="h-4 w-4" />
+        </button>
+      </div>
+    )}
+  </>;
+}
+
 export const TeamPipeline: React.FC<TeamPipelineProps> = ({
   roleFilter,
   tasks,
@@ -70,29 +155,6 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
   const scrollRowRef = useRef<HTMLDivElement>(null);
   const collapseButtonRef = useRef<HTMLButtonElement>(null);
   const assignmentOrigin = useRef<{ taskId: string; neighbors: string[]; scrollLeft: number; trigger: Element | null } | null>(null);
-  const [page, setPage] = useState({ first: 0, last: 0, hasPrevious: false });
-  const nextCardsRef = useRef<HTMLButtonElement>(null);
-  const [hasMoreCards, setHasMoreCards] = useState(false);
-  const updateScrollCue = useCallback(() => {
-    const row = scrollRowRef.current;
-    const hasMore = Boolean(row && row.scrollWidth - row.clientWidth - row.scrollLeft > 2);
-    if (!hasMore && document.activeElement === nextCardsRef.current) {
-      row?.focus({ preventScroll: true });
-    }
-    setHasMoreCards(hasMore);
-    if (!row) return;
-    const { left, right } = row.getBoundingClientRect();
-    const visible = Array.from(row.children).flatMap((card, index) => {
-      const bounds = card.getBoundingClientRect();
-      return bounds.left >= left - 2 && bounds.right <= right + 2 ? [index + 1] : [];
-    });
-    const first = visible[0] ?? 0;
-    const last = visible.at(-1) ?? 0;
-    const hasPrevious = row.scrollLeft > 2;
-    setPage(previous => previous.first === first && previous.last === last && previous.hasPrevious === hasPrevious
-      ? previous
-      : { first, last, hasPrevious });
-  }, []);
   const [isDragOver, setIsDragOver] = useState(false);
   const [moveError, setMoveError] = useState<{ message: string; retryTaskId?: string } | null>(null);
   const movePending = useRef(false);
@@ -205,15 +267,6 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
     return result;
   }, [pipelineTasks, filterMode]);
 
-  useEffect(() => {
-    const row = scrollRowRef.current;
-    updateScrollCue();
-    if (!row) return;
-    const observer = new ResizeObserver(updateScrollCue);
-    observer.observe(row);
-    Array.from(row.children).forEach(card => observer.observe(card));
-    return () => observer.disconnect();
-  }, [displayedTasks, isCollapsed, updateScrollCue]);
 
   const openAssignment = (task: Task, trigger = document.activeElement) => {
     const index = displayedTasks.findIndex(item => item.id === task.id);
@@ -253,22 +306,6 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
     return () => cancelAnimationFrame(frame);
   }, [assignmentNotice]);
 
-  const scrollCards = (direction: -1 | 1) => {
-    const row = scrollRowRef.current;
-    if (!row) return;
-    const { left, right } = row.getBoundingClientRect();
-    const cards = Array.from(row.children);
-    const firstVisible = cards.findIndex(card => card.getBoundingClientRect().left >= left - 2);
-    const pageSize = Math.max(1, page.last - page.first + 1);
-    const target = direction === 1
-      ? cards.find(card => card.getBoundingClientRect().right > right + 2)
-      : cards[Math.max(0, firstVisible - pageSize)];
-    const padding = parseFloat(getComputedStyle(row).scrollPaddingLeft) || 0;
-    row.scrollBy({
-      left: target ? target.getBoundingClientRect().left - left - padding : direction * row.clientWidth,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
-  };
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -366,7 +403,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
         className={`ledger-band flex items-center justify-between gap-2 px-3.5 py-2.5 sm:px-5 cursor-pointer select-none ${isCollapsed ? 'border-b-transparent' : ''}`}
       >
         <div className="flex items-center gap-x-2 gap-y-0.5 sm:gap-2.5 min-w-0 flex-wrap">
-          <DisciplineIcon aria-hidden="true" className="h-4 w-4 text-[#1d4ed8] dark:text-blue-400 shrink-0" />
+          <DisciplineIcon aria-hidden="true" className="h-4 w-4 text-[var(--accent-ink)] shrink-0" />
           <h2 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
             {pipelineHeading}
           </h2>
@@ -420,7 +457,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                 onClick={() => setFilterMode('assigned')}
                 className={`min-h-[var(--control-height)] px-2.5 py-1 rounded-[5px] transition-colors cursor-pointer tabular-nums ${
                   filterMode === 'assigned'
-                    ? 'bg-[var(--surface)] text-[#1d4ed8] dark:text-blue-400 border border-[var(--border)]'
+                    ? 'bg-[var(--surface)] text-[var(--accent-ink)] border border-[var(--border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                 }`}
               >
@@ -517,7 +554,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                 onClick={() => setFilterMode('assigned')}
                 className={`mobile-tap-control px-2.5 py-1 sm:min-h-0 rounded-[5px] transition-colors cursor-pointer tabular-nums ${
                   filterMode === 'assigned'
-                    ? 'bg-[var(--surface)] text-[#1d4ed8] dark:text-blue-400 border border-[var(--border)]'
+                    ? 'bg-[var(--surface)] text-[var(--accent-ink)] border border-[var(--border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                 }`}
               >
@@ -559,7 +596,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
             </div>
           ) : (
             <>
-            <div ref={scrollRowRef} onScroll={updateScrollCue} tabIndex={-1} role="region" aria-label="Pipeline cards" className="pipeline-card-row flex items-stretch overflow-x-auto p-3 snap-x snap-mandatory scroll-pl-3 sm:mx-3 sm:px-0 sm:scroll-pl-0">
+            <div ref={scrollRowRef} tabIndex={-1} role="region" aria-label="Pipeline cards" className="pipeline-card-row flex items-stretch overflow-x-auto p-3 snap-x snap-mandatory scroll-pl-3 sm:mx-3 sm:px-0 sm:scroll-pl-0">
               {displayedTasks.map(task => {
                 const taskDiscipline = task.team === 'design' ? 'design' : 'content';
                 const assigneeIds = getTaskAssigneeIds(task);
@@ -623,10 +660,10 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                               aria-hidden="true"
                               className={`h-1.5 w-1.5 rounded-full shrink-0 ${
                                 task.cognitiveLoad === 'high'
-                                  ? 'bg-red-600 dark:bg-red-400'
+                                  ? 'bg-[var(--danger-indicator)]'
                                   : task.cognitiveLoad === 'medium'
-                                  ? 'bg-amber-600 dark:bg-amber-400'
-                                  : 'bg-emerald-600 dark:bg-emerald-400'
+                                  ? 'bg-[var(--warning-indicator)]'
+                                  : 'bg-[var(--success-indicator)]'
                               }`}
                             />
                             <span
@@ -684,6 +721,9 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                           {task.project && <span className="font-semibold text-[var(--text-primary)]">{task.project}</span>}
                         </p>
                       )}
+                      {!task.owningClusterId && (
+                        <p className="text-[11px] text-[var(--text-secondary)]">Cluster not set</p>
+                      )}
 
                       {/* Title opens modal immediately (0ms delay) */}
                       <h3 className="mt-1 text-[13px] font-semibold leading-snug">
@@ -700,7 +740,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
 
                       {showParentBreadcrumb && (
                         <div
-                          className="mt-0.5 flex items-center gap-1 text-[11px] text-[#1d4ed8] dark:text-blue-400 font-medium truncate"
+                          className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--accent-ink)] font-medium truncate"
                           title={`Parent deliverable: ${task.parentTaskTitle}`}
                         >
                           <CornerDownRight className="h-2.5 w-2.5 shrink-0" />
@@ -762,11 +802,11 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                           title={canAssignTask ? 'Click to reassign, adjust estimate, or move to To Do' : `Assigned to ${assignee.name}`}
                           className={`mobile-tap-control sm:min-h-6 flex min-w-0 items-center gap-1 text-left text-[11px] leading-tight font-semibold transition-colors ${
                             canAssignTask
-                              ? 'text-[#1d4ed8] dark:text-blue-400 hover:underline cursor-pointer'
+                              ? 'text-[var(--accent-ink)] hover:underline cursor-pointer'
                               : 'text-[var(--text-primary)] cursor-default'
                           }`}
                         >
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#1d4ed8] dark:bg-blue-400 shrink-0" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-ink)] shrink-0" />
                           <span className="min-w-0 whitespace-normal wrap-anywhere">
                             {assigneeIds.length > 1 ? `${assignee.name} +${assigneeIds.length - 1}` : assignee.name}
                           </span>
@@ -777,7 +817,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                           onClick={() => openAssignment(task)}
                           aria-label={`Assign ${task.title}`}
                           title="Assign member and move straight into To Do"
-                          className="mobile-tap-control sm:min-h-6 inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25"
+                          className="mobile-tap-control sm:min-h-6 inline-flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] hover:bg-blue-100 dark:hover:bg-blue-500/25"
                         >
                           <UserX className="h-3 w-3" />
                           <span>Assign</span>
@@ -796,28 +836,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
                 );
               })}
             </div>
-            {(hasMoreCards || page.hasPrevious) && (
-              <div className="hidden items-center justify-end gap-2 px-3 pb-2 sm:flex">
-                <span className="text-xs tabular-nums text-[var(--text-secondary)]" aria-live="polite">
-                  {page.first > 0 ? `${page.first}–${page.last} of ${displayedTasks.length}` : `${displayedTasks.length} briefs`}
-                </span>
-                <button type="button" className="icon-button aria-disabled:opacity-40" aria-label="Previous Pipeline cards" aria-disabled={!page.hasPrevious}
-                  onClick={() => { if (page.hasPrevious) scrollCards(-1); }}>
-                  <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-                </button>
-                <button type="button" className="icon-button aria-disabled:opacity-40" aria-label="Next Pipeline cards" aria-disabled={!hasMoreCards}
-                  onClick={() => { if (hasMoreCards) scrollCards(1); }}>
-                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-            {hasMoreCards && (
-              <div className="flex justify-end px-3 pb-2 sm:hidden">
-                <button ref={nextCardsRef} type="button" onClick={() => scrollCards(1)} className="button-secondary mobile-tap-control">
-                  Next cards <ChevronRight aria-hidden="true" className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+            <PipelineScrollControls rowRef={scrollRowRef} tasks={displayedTasks} />
             </>
           )}
         </div>

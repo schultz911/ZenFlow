@@ -125,7 +125,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-[var(--border-subtle)] border-t sm:border-t-0 sm:border-l border-[var(--border-subtle)] pt-2.5 sm:pt-0 sm:pl-3 gap-y-2 text-xs tabular-nums">
                     <div className="pr-3">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">In Progress</p>
-                      <p className={`font-semibold mt-0.5 ${workload.inProgressCount > 2 ? 'text-red-600 dark:text-red-400 font-bold' : 'text-[#1d4ed8] dark:text-blue-400'}`}>
+                      <p className={`font-semibold mt-0.5 ${workload.inProgressCount > 2 ? 'text-red-600 dark:text-red-400 font-bold' : 'text-[var(--accent-ink)]'}`}>
                         {workload.inProgressCount > 2 ? `${workload.inProgressCount}/2` : workload.inProgressCount}
                       </p>
                     </div>
@@ -161,7 +161,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                           ? '!bg-amber-600 dark:!bg-amber-400'
                           : workload.level === 'optimal'
                           ? '!bg-[var(--accent)]'
-                          : '!bg-[var(--success)]'
+                          : '!bg-[var(--success-indicator)]'
                       }`}
                       style={{ width: `${workload.progressPercent}%` }}
                     />
@@ -359,7 +359,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                                       onSelectTask(item.taskId);
                                     }}
                                     title={`Open "${item.title}" to edit or reassign`}
-                                    className="text-left font-semibold text-[#1d4ed8] dark:text-blue-400 hover:underline truncate max-w-full block cursor-pointer"
+                                    className="text-left font-semibold text-[var(--accent-ink)] hover:underline truncate max-w-full block cursor-pointer"
                                   >
                                     {item.title}
                                   </button>

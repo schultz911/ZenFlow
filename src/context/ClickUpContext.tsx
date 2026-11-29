@@ -78,6 +78,7 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
   const [clickupCustomFieldOptions, setClickupCustomFieldOptions] = useState<ClickupCustomFieldOption[]>([]);
   const [clickupTaskTypeFieldId, setClickupTaskTypeFieldId] = useState<string>('');
   const [isLoadingTaskTypes, setIsLoadingTaskTypes] = useState<boolean>(false);
+  const taskTypesRequest = useRef(0);
   const [clickupWebhookStatus, setClickupWebhookStatus] = useState<ClickupWebhookStatus | null>(null);
 
   const refreshClickupWebhookStatus = useCallback(async () => {
@@ -131,18 +132,12 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
   const getFoldersAndListsForSpace = useCallback(async (spaceId: string) => {
     if (!spaceId) return { folders: [], folderlessLists: [] };
     if (spaceFoldersAndListsMapRef.current[spaceId]) return spaceFoldersAndListsMapRef.current[spaceId];
-    try {
-      const res = await fetch(`/api/clickup/folders-and-lists?spaceId=${encodeURIComponent(spaceId)}`);
-      if (res.ok) {
-        const data = await res.json();
-        const result = { folders: data.folders || [], folderlessLists: data.folderlessLists || [] };
-        setSpaceFoldersAndListsMap(prev => ({ ...prev, [spaceId]: result }));
-        return result;
-      }
-    } catch (err) {
-      console.warn('Failed to load folders & lists for space:', err);
-    }
-    return { folders: [], folderlessLists: [] };
+    const res = await fetch(`/api/clickup/folders-and-lists?spaceId=${encodeURIComponent(spaceId)}`);
+    if (!res.ok) throw new Error('Could not load ClickUp folders and lists.');
+    const data = await res.json();
+    const result = { folders: data.folders || [], folderlessLists: data.folderlessLists || [] };
+    setSpaceFoldersAndListsMap(prev => ({ ...prev, [spaceId]: result }));
+    return result;
   }, []);
 
   const loadClickupMembers = useCallback(async (apiKey: string = ''): Promise<ClickupMember[]> => {
@@ -301,26 +296,27 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
 
   const fetchClickupCustomFields = useCallback(
     async (params: { listId?: string; spaceId?: string; folderId?: string }): Promise<ClickupCustomFieldOption[]> => {
+      const request = ++taskTypesRequest.current;
       setIsLoadingTaskTypes(true);
+      setClickupCustomFieldOptions([]);
+      setClickupTaskTypeFieldId('');
       try {
         const q = new URLSearchParams();
         if (params.listId) q.set('listId', params.listId);
         else if (params.spaceId) q.set('spaceId', params.spaceId);
         else if (params.folderId) q.set('folderId', params.folderId);
         const res = await fetch(`/api/clickup/custom-fields?${q.toString()}`);
-        if (res.ok) {
-          const data = await res.json();
-          const options: ClickupCustomFieldOption[] = data.options || [];
+        if (!res.ok) throw new Error('Could not load ClickUp task types.');
+        const data = await res.json();
+        const options: ClickupCustomFieldOption[] = data.options || [];
+        if (request === taskTypesRequest.current) {
           setClickupCustomFieldOptions(options);
-          if (data.taskTypeField?.id) setClickupTaskTypeFieldId(data.taskTypeField.id);
-          return options;
+          setClickupTaskTypeFieldId(data.taskTypeField?.id || '');
         }
-      } catch (err) {
-        console.warn('[ClickUpContext] Failed to fetch custom fields:', err);
+        return options;
       } finally {
-        setIsLoadingTaskTypes(false);
+        if (request === taskTypesRequest.current) setIsLoadingTaskTypes(false);
       }
-      return [];
     },
     []
   );

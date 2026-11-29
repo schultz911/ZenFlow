@@ -1,6 +1,8 @@
 import { DialogPanel } from './ui/DialogPanel';
 import { apiFetch } from '../lib/api';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth, useClickUp, useWorkspace } from '../context/DashboardContext';
@@ -77,6 +79,11 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
   const [clickupSuccess, setClickupSuccess] = useState<string | null>(null);
   const [isRegisteringWebhook, setIsRegisteringWebhook] = useState(false);
   const [webhookFeedback, setWebhookFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const initialized = useRef(false);
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
+    isOpen && Boolean(serviceAccountInput.trim() || apiKeyInput.trim()),
+    isSyncing || isUploadingKey || isClickupLoading || isRegisteringWebhook || purgeModalOpen, onClose,
+  );
 
   // Collapsible section states
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
@@ -95,6 +102,10 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
 
   // Refresh status and collapse details when modal opens
   useEffect(() => {
+    if (!isOpen) { initialized.current = false; return; }
+    if (initialized.current) return;
+    initialized.current = true;
+    resetDiscardConfirm();
     if (isOpen) {
       setPurgeModalOpen(false);
       refreshFirestoreStatus();
@@ -278,10 +289,10 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget && !isSyncing && !isUploadingKey && !purgeModalOpen) onClose();
+            if (e.target === e.currentTarget) requestClose();
           }}
         >
-          <DialogPanel aria-label="Database & Compliance" onClose={onClose} busy={isSyncing || isUploadingKey || purgeModalOpen}
+          <DialogPanel aria-label="Database & Compliance" onClose={requestClose} busy={isSyncing || isUploadingKey || isClickupLoading || isRegisteringWebhook || purgeModalOpen}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -290,10 +301,11 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
             id="workspace-connections-modal"
             className="w-full max-w-xl my-auto flex flex-col overflow-hidden"
           >
+            {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved connection details" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
             {/* Fixed Header */}
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <Layers className="h-4 w-4" />
                 </div>
                 <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
@@ -302,8 +314,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
               </div>
               <button
                 type="button"
-                onClick={onClose}
-                disabled={isSyncing || isUploadingKey || purgeModalOpen}
+                onClick={requestClose}
+                disabled={isSyncing || isUploadingKey || isClickupLoading || isRegisteringWebhook || purgeModalOpen}
                 aria-label="Close modal"
                 className="icon-button shrink-0"
               >
@@ -324,7 +336,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     className="w-full flex items-center justify-between px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                         <Database className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
@@ -347,7 +359,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
-                            isConnected ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-amber-600 dark:bg-amber-400'
+                            isConnected ? 'bg-[var(--success-indicator)]' : 'bg-[var(--warning-indicator)]'
                           }`}
                         />
                         <span>{isConnected ? 'Live Sync' : 'Local / Standby'}</span>
@@ -549,7 +561,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
-                            isClickupConnected ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-[var(--text-muted)]'
+                            isClickupConnected ? 'bg-[var(--success-indicator)]' : 'bg-[var(--text-muted)]'
                           }`}
                         />
                         <span>{isClickupConnected ? 'Connected' : 'Not Connected'}</span>
@@ -634,7 +646,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                                 href="https://app.clickup.com"
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-[#1d4ed8] dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 ml-1 font-medium"
+                                className="text-[var(--accent-ink)] hover:underline inline-flex items-center gap-0.5 ml-1 font-medium"
                               >
                                 <span>Open ClickUp</span>
                                 <ExternalLink className="w-3 h-3" />
@@ -699,7 +711,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${
-                            clickupWebhookStatus?.listening ? 'bg-emerald-600 dark:bg-emerald-400' : 'bg-[var(--text-muted)]'
+                            clickupWebhookStatus?.listening ? 'bg-[var(--success-indicator)]' : 'bg-[var(--text-muted)]'
                           }`}
                         />
                         <span>
@@ -797,7 +809,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     className="w-full flex items-center justify-between px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                         <ShieldCheck className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
@@ -808,8 +820,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1d4ed8] dark:text-blue-400">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#1d4ed8] dark:bg-blue-400" />
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent-ink)]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-ink)]" />
                         <span>Append-Only</span>
                       </span>
                       {expandedSections.audit ? (
@@ -880,7 +892,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                             auditLogs.slice(0, 20).map(entry => (
                               <div key={entry.id} className="border-b border-[var(--border-subtle)] pb-1.5 last:border-0 last:pb-0">
                                 <div className="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-                                  <span className="text-[#1d4ed8] dark:text-blue-400 uppercase text-[11px] font-semibold tracking-wider truncate">
+                                  <span className="text-[var(--accent-ink)] uppercase text-[11px] font-semibold tracking-wider truncate">
                                     [{entry.category}] {entry.action}
                                   </span>
                                   <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
@@ -910,8 +922,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
             <div className="dialog-footer">
               <button
                 type="button"
-                onClick={onClose}
-                disabled={isSyncing || isUploadingKey || purgeModalOpen}
+                onClick={requestClose}
+                disabled={isSyncing || isUploadingKey || isClickupLoading || isRegisteringWebhook || purgeModalOpen}
                 className="button-secondary"
               >
                 Close

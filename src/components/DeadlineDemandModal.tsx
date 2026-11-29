@@ -1,6 +1,8 @@
 import { DialogPanel } from './ui/DialogPanel';
 import { DateQuickPresets } from './ui/DateQuickPresets';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calendar, X, Check, ArrowRight } from 'lucide-react';
 import { Task, TaskStatus } from '../types';
@@ -11,7 +13,7 @@ interface DeadlineDemandModalProps {
   task: Task | null;
   targetStatus: TaskStatus | null;
   targetUserName?: string;
-  onConfirm: (taskId: string, dueDate: string) => void;
+  onConfirm: (taskId: string, dueDate: string) => void | Promise<void>;
   onCancel: () => void;
 }
 
@@ -24,14 +26,29 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
   onCancel,
 }) => {
   const [selectedDate, setSelectedDate] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pending = useRef(false);
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(isOpen && Boolean(selectedDate), busy, onCancel);
+  useEffect(() => { if (isOpen) { setSelectedDate(''); setError(''); resetDiscardConfirm(); } }, [isOpen, task?.id, resetDiscardConfirm]);
 
   const todayStr = formatLocalDateKey();
 
   const targetLabel = targetStatus ? formatTaskStatus(targetStatus) : '';
 
-  const handleApply = (date: string) => {
-    if (!date || !task) return;
-    onConfirm(task.id, date);
+  const handleApply = async (date: string) => {
+    if (!date || !task || pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm(task.id, date);
+    } catch {
+      setError('Could not move the task. Your deadline is still here; try again.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
   };
 
   return (
@@ -44,10 +61,10 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget) onCancel();
+            if (e.target === e.currentTarget) requestClose();
           }}
         >
-          <DialogPanel aria-label="Deadline required" onClose={onCancel} busy={false}
+          <DialogPanel aria-label="Deadline required" onClose={requestClose} busy={busy}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
@@ -68,13 +85,14 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
               <button
                 type="button"
                 aria-label="Close dialog"
-                onClick={onCancel}
+                onClick={requestClose}
                 className="icon-button shrink-0"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
+            {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved deadline" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
             <div className="p-5 space-y-4">
               {/* Task Info Summary */}
               <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs space-y-1">
@@ -86,10 +104,10 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         task.cognitiveLoad === 'high'
-                          ? 'bg-red-600 dark:bg-red-400'
+                          ? 'bg-[var(--danger-indicator)]'
                           : task.cognitiveLoad === 'medium'
-                          ? 'bg-amber-600 dark:bg-amber-400'
-                          : 'bg-emerald-600 dark:bg-emerald-400'
+                          ? 'bg-[var(--warning-indicator)]'
+                          : 'bg-[var(--success-indicator)]'
                       }`}
                     />
                     {task.cognitiveLoad} load
@@ -98,7 +116,7 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
                 <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                   <span>Moving to</span>
                   <ArrowRight className="h-3 w-3 text-[var(--text-muted)]" />
-                  <span className="font-semibold text-[#1d4ed8] dark:text-blue-400">
+                  <span className="font-semibold text-[var(--accent-ink)]">
                     {targetLabel}
                   </span>
                   {targetUserName && (
@@ -116,11 +134,13 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
                   <DateQuickPresets
                     value={selectedDate}
                     onSelectDate={setSelectedDate}
+                    disabled={busy}
                     includeToday
                   />
                 </div>
                 <input
                   type="date"
+                  disabled={busy}
                   min={todayStr}
                   value={selectedDate}
                   onChange={e => setSelectedDate(e.target.value)}
@@ -128,20 +148,22 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
                   id="deadlinedemandmodal-field-1"
                 />
               </div>
+              {error && <div role="alert" className="callout callout-danger text-xs">{error}</div>}
             </div>
 
             {/* Footer */}
             <div className="dialog-footer">
               <button
                 type="button"
-                onClick={onCancel}
+                onClick={requestClose}
+                disabled={busy}
                 className="button-secondary"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                disabled={!selectedDate}
+                disabled={!selectedDate || busy}
                 onClick={() => handleApply(selectedDate)}
                 className="button-primary"
               >

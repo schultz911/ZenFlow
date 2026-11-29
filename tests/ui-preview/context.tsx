@@ -1,7 +1,8 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ClickupMember, ClickupSpace, ClickupWebhookStatus, Task, User } from '../../src/types';
 import { applyOptimisticTaskUpdate } from '../../src/domain/taskTransitions';
 import { ClientRejectedError } from '../../src/lib/api';
+import { compareTasksByDeadline, getTaskAssigneeIds } from '../../src/utils/workload';
 
 const dayIso = (offsetDays: number) => {
   const d = new Date();
@@ -42,6 +43,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [rejectNextBrief, setRejectNextBrief] = useState(params.get('brief') === 'fail-once');
   const [rejectNextAssignment, setRejectNextAssignment] = useState(params.get('assignment') === 'fail-once');
   const [pipelineMoveRejection, setPipelineMoveRejection] = useState(Number(params.get('pipelineMove')));
+  const rejectQuickAdd = useRef(params.get('quickAdd') === 'fail-once');
+  const rejectReschedule = useRef(params.get('reschedule') === 'fail-once');
+  const rejectMove = useRef(params.get('move') === 'fail-once');
   const [users, setUsers] = useState<User[]>(() => largerFixture ? [
     ...fixtureUsers,
     ...Array.from({ length: 12 }, (_, i): User => ({
@@ -50,6 +54,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       name: `Campaign Team Member ${i} With a Long Display Name`,
       email: `fixture-${i}@example.com`,
     })),
+  ] : params.get('scope') === 'clusters' ? [
+    ...fixtureUsers,
+    { ...fixtureUsers[0], id: 'cd-2', name: 'Other Director', email: 'other@zensciences.com' },
   ] : params.get('ownership') === 'long-name' ? fixtureUsers.map(user =>
     user.id === 'u-content' ? { ...user, name: 'Ava Alexandra Writer With an Unusually Long Display Name' } : user
   ) : fixtureUsers);
@@ -71,6 +78,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       client: 'International Campaign Client With a Long Name',
       project: 'A Long Project Name for a Multi-Discipline Campaign',
     })),
+  ] : params.get('scope') === 'clusters' ? [
+    ...fixtureTasks.map(task => task.id === 't-pipe-content' ? { ...task, owningClusterId: 'cd-1' } : task.id === 't-pipe-design' ? { ...task, owningClusterId: 'cd-2' } : task),
+    { ...fixtureTasks[0], id: 't-pipe-unowned', title: 'Brief without cluster', order: 2 },
   ] : params.get('ownership') === 'long-name' ? fixtureTasks.map(task =>
     task.id === 't-pipe-content' ? { ...task, userId: 'u-content', assigneeIds: ['u-content'] } : task
   ) : fixtureTasks);
@@ -146,6 +156,17 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setClickupWebhookStatus(prev => prev ?? { listening: true, registered: false, totalEventsCount: 0, endpointUrl: '/api/clickup/webhook' });
   }, []);
 
+  const failHierarchyOnce = useRef(params.get('clickupErrors') === 'once');
+  const failTypesOnce = useRef(params.get('clickupErrors') === 'once');
+  const getFoldersAndListsForSpace = useCallback(async () => {
+    if (failHierarchyOnce.current) { failHierarchyOnce.current = false; throw new Error('Fixture hierarchy failure'); }
+    return { folders: [{ id: 'f-1', name: 'Campaigns', lists: [{ id: 'l-1', name: 'Q4 Launch' }] }], folderlessLists: [] };
+  }, []);
+  const fetchClickupCustomFields = useCallback(async () => {
+    if (failTypesOnce.current) { failTypesOnce.current = false; throw new Error('Fixture type failure'); }
+    return [{ id: 'opt-1', name: 'Campaign' }];
+  }, []);
+
   const registerClickupWebhook = useCallback(async () => {
     setClickupWebhookStatus({ listening: true, registered: true, webhookId: 'wh-1', totalEventsCount: 0, endpointUrl: '/api/clickup/webhook' });
     return { success: true, message: 'ClickUp real-time webhook registered successfully!', webhookId: 'wh-1' };
@@ -157,7 +178,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     tasks,
     accessRequests: [],
     dismissAccessRequest: noopAsync,
-    creativeDirectors: [fixtureUsers[0]],
+    creativeDirectors: params.get('scope') === 'clusters' ? users.filter(user => user.isCreativeDirector) : [fixtureUsers[0]],
     clusterLeads: [],
     activeRoleTab,
     setActiveRoleTab,
@@ -204,7 +225,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     clickupSpaces,
     selectedClickupSpaceId,
     spaceFoldersAndListsMap: { 'sp-1': { folders: [{ id: 'f-1', name: 'Campaigns', lists: [{ id: 'l-1', name: 'Q4 Launch' }] }], folderlessLists: [] } },
-    getFoldersAndListsForSpace: async () => ({ folders: [{ id: 'f-1', name: 'Campaigns', lists: [{ id: 'l-1', name: 'Q4 Launch' }] }], folderlessLists: [] }),
+    getFoldersAndListsForSpace,
     connectClickup,
     disconnectClickup,
     setSelectedClickupSpaceId,
@@ -214,7 +235,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     clickupCustomFieldOptions: [{ id: 'opt-1', name: 'Campaign' }],
     clickupTaskTypeFieldId: 'cf-1',
     isLoadingTaskTypes: false,
-    fetchClickupCustomFields: async () => [{ id: 'opt-1', name: 'Campaign' }],
+    fetchClickupCustomFields,
     clickupWebhookStatus,
     refreshClickupWebhookStatus,
     registerClickupWebhook,
@@ -253,6 +274,10 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return { parentTask: { id: pid, title: data.title }, tasks: created };
     },
     createTask: async (data: any) => {
+      if (rejectQuickAdd.current) {
+        rejectQuickAdd.current = false;
+        throw new Error('Preview task creation rejected');
+      }
       const status = data.status || 'todo';
       const isOngoing = status === 'retainer';
       const created: Task = {
@@ -271,6 +296,10 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return created;
     },
     updateTask: async (id: string, updates: any) => {
+      if (rejectReschedule.current && Object.keys(updates).length === 1 && 'dueDate' in updates) {
+        rejectReschedule.current = false;
+        throw new Error('Preview reschedule rejected');
+      }
       if (pipelineMoveRejection && updates.status === 'pipeline') {
         setPipelineMoveRejection(0);
         throw new ClientRejectedError(
@@ -299,7 +328,22 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     removeAssigneeOrDeleteTask: async (id: string) => setTasks(prev => prev.filter(t => t.id !== id)),
     shareTaskWithUser: async (id: string) => fixtureTasks.find(t => t.id === id) || fixtureTasks[0],
     reassignTaskFromUser: async (id: string) => fixtureTasks.find(t => t.id === id) || fixtureTasks[0],
-    moveTask: async (id: string, _userId: string, status: Task['status']) => { setTasks(prev => prev.map(task => task.id === id ? { ...task, status } : task)); },
+    moveTask: async (id: string, userId: string, status: Task['status'], index?: number, dueDate?: string, updates?: Partial<Task>) => {
+      if (rejectMove.current) {
+        rejectMove.current = false;
+        throw new Error('Preview move rejected');
+      }
+      setTasks(prev => {
+        const moved = prev.find(task => task.id === id);
+        if (!moved) return prev;
+        if (index === undefined) return prev.map(task => task.id === id ? { ...task, ...updates, status, dueDate: dueDate ?? task.dueDate } : task);
+        const column = prev.filter(task => task.id !== id && task.status === status && getTaskAssigneeIds(task).includes(userId))
+          .sort((a, b) => compareTasksByDeadline(a, b, status));
+        column.splice(index, 0, { ...moved, ...updates, status, dueDate: dueDate ?? moved.dueDate });
+        const orders = new Map(column.map((task, order) => [task.id, order]));
+        return prev.map(task => orders.has(task.id) ? { ...task, ...(task.id === id ? column[index] : {}), order: orders.get(task.id)! } : task);
+      });
+    },
     reorderTasks: async () => {},
     duplicateTaskToBoard: async (params: any) => {
       const source = fixtureTasks.find(t => t.id === params.taskId) || fixtureTasks[0];

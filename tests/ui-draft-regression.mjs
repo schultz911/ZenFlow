@@ -8,6 +8,7 @@ try {
     ['assignment', '#taskassignmentmodal-field-2', '17'],
     ['duplicate', '#duplicatetaskmodal-field-3', 'Draft subtask'],
     ['billable', '#billablehoursmodal-field-2', 'Draft reason'],
+    ['member', '#addmember-name', 'Draft member name'],
   ]) {
     const page = await browser.newPage();
     await page.goto(`http://127.0.0.1:4175/tests/ui-preview/draft-check.html?mode=${mode}`);
@@ -57,6 +58,13 @@ try {
   assert.equal(await page.locator('#reference').inputValue(), 'ftp://example.com/file');
   assert.equal(await page.locator('#reference').evaluate(el => el.validity.valid), false);
   await page.locator('#reference').fill('https://example.com/file');
+  await page.locator('#reference').press('Enter');
+  assert.equal(await page.getByRole('button', { name: 'Add Link' }).evaluate(el => el === document.activeElement), true, 'Adding a link should restore focus');
+  await page.getByRole('button', { name: 'Add Link' }).click();
+  await page.locator('#reference').fill('https://example.com/second');
+  await page.locator('#reference').press('Enter');
+  await page.getByRole('button', { name: 'Remove link https://example.com/second' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Add Link' }).evaluate(el => el === document.activeElement), true, 'Removing a link should restore focus');
   await page.getByRole('button', { name: 'Save' }).click();
   assert.equal(await page.locator('output').innerText(), 'https://example.com/file');
   await page.keyboard.press('Escape');
@@ -64,4 +72,19 @@ try {
   assert.equal(await opener.evaluate(el => el === document.activeElement), true);
   console.log('reference links: invalid draft blocks save, Escape stays local, and closing restores focus');
   await page.close();
+
+  const picker = await browser.newPage();
+  await picker.goto('http://127.0.0.1:4175/tests/ui-preview/draft-check.html?mode=picker');
+  const input = picker.getByRole('combobox');
+  await input.focus();
+  for (let i = 0; i < 18; i++) await input.press('ArrowDown');
+  const visibleActive = await input.evaluate(element => {
+    const list = document.getElementById(element.getAttribute('aria-controls'));
+    const option = document.getElementById(element.getAttribute('aria-activedescendant'));
+    if (!list || !option) return false;
+    const a = list.getBoundingClientRect(), b = option.getBoundingClientRect();
+    return b.top >= a.top && b.bottom <= a.bottom;
+  });
+  assert.equal(visibleActive, true, 'Keyboard-selected member must be visible in the list');
+  await picker.close();
 } finally { await browser.close(); }

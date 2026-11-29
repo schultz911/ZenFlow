@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, UserPlus, AlertCircle, Loader2, ShieldAlert } from 'lucide-react';
 import { useAuth, useClickUp, useWorkspace } from '../context/DashboardContext';
@@ -33,9 +35,23 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
   const [selectedClickupUserId, setSelectedClickupUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const initialDraft = useRef('');
+  const initialized = useRef(false);
+  const draft = JSON.stringify({ name, email, role, isAdministratorPrivilege, isBusinessLead, isCreativeDirector, isClusterLead, isTeamLead, creativeDirectorId, clusterLeadId, selectedClickupUserId });
+  const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
+    isOpen && Boolean(initialDraft.current) && draft !== initialDraft.current, isSubmitting, onClose,
+  );
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) { initialized.current = false; return; }
+    if (initialized.current) return;
+    initialized.current = true;
+    const initialName = prefillMember?.name || '';
+    const initialEmail = prefillMember?.email || '';
+    const initialCD = currentUser?.isCreativeDirector ? currentUser.id : currentUser?.creativeDirectorId || '';
+    const initialLead = currentUser?.isClusterLead ? currentUser.id : currentUser?.clusterLeadId || '';
+    initialDraft.current = JSON.stringify({ name: initialName, email: initialEmail, role: 'content', isAdministratorPrivilege: false, isBusinessLead: false, isCreativeDirector: false, isClusterLead: false, isTeamLead: false, creativeDirectorId: initialCD, clusterLeadId: initialLead, selectedClickupUserId: '' });
+    resetDiscardConfirm();
     setName(prefillMember?.name || '');
     setEmail(prefillMember?.email || '');
     setRole('content');
@@ -48,10 +64,11 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
     setClusterLeadId(currentUser?.isClusterLead ? currentUser.id : currentUser?.clusterLeadId || '');
     setSelectedClickupUserId('');
     setError(null);
-    if (isClickupConnected) {
-      loadClickupMembers('');
-    }
-  }, [isOpen, prefillMember, currentUser, isClickupConnected, loadClickupMembers]);
+  }, [isOpen, prefillMember, currentUser, resetDiscardConfirm]);
+
+  useEffect(() => {
+    if (isOpen && isClickupConnected) loadClickupMembers('');
+  }, [isOpen, isClickupConnected, loadClickupMembers]);
 
   useEffect(() => {
     if (!email.trim() || clickupMembers.length === 0) return;
@@ -138,12 +155,12 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (e.target === e.currentTarget && !isSubmitting) onClose();
+            if (e.target === e.currentTarget && !isSubmitting) requestClose();
           }}
         >
           <DialogPanel
             aria-label="Add team member"
-            onClose={onClose}
+            onClose={requestClose}
             busy={isSubmitting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
@@ -155,7 +172,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
           >
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-400">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <UserPlus className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -167,7 +184,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
               </div>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={requestClose}
                 disabled={isSubmitting}
                 aria-label="Close modal"
                 className="icon-button shrink-0"
@@ -177,6 +194,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+              {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved member" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
               <div className="p-5 overflow-y-auto flex-1 space-y-4">
                 {error && (
                   <div role="alert" className="callout callout-danger flex items-start gap-2">
@@ -269,7 +287,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
               <div className="dialog-footer">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={requestClose}
                   className="button-secondary"
                 >
                   Cancel

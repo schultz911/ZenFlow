@@ -44,7 +44,7 @@ export const DateQuickPresets: React.FC<DateQuickPresetsProps> = ({
             title={`Set deadline to ${preset.date}`}
             className={`mobile-tap-control min-w-[44px] sm:min-w-0 sm:min-h-[24px] rounded-[5px] border px-2 sm:px-1.5 py-0.5 font-medium tabular-nums transition-colors cursor-pointer disabled:opacity-50 ${
               isActive
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[#1d4ed8] dark:text-blue-300 font-semibold'
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] font-semibold'
                 : 'border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >

@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const url = 'http://127.0.0.1:4175/tests/ui-preview/index.html';
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await page.goto(`${url}?scope=clusters`, { waitUntil: 'networkidle' });
+  const pipeline = page.getByRole('region', { name: 'Pipeline cards' });
+  await pipeline.getByRole('button', { name: 'Brief without cluster', exact: true }).waitFor();
+  assert.equal(await pipeline.getByText('Cluster not set').count(), 1);
+  await page.getByRole('button', { name: /All Clusters/ }).click();
+  await page.getByRole('menuitem', { name: "Kiran S's Team" }).click();
+  await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Content)', exact: true }).waitFor();
+  assert.equal(await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Design)', exact: true }).count(), 0);
+  assert.equal(await pipeline.getByRole('button', { name: 'Brief without cluster', exact: true }).count(), 0);
+  const search = page.getByRole('textbox', { name: /Search tasks, members/ });
+  await search.fill('Q4 Brand Narrative');
+  await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Content)', exact: true }).waitFor();
+  assert.equal(await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Design)', exact: true }).count(), 0);
+  await search.fill('');
+  await page.getByRole('button', { name: 'New Brief', exact: true }).click();
+  const brief = page.getByRole('dialog', { name: 'New Brief' });
+  await brief.getByLabel(/^Cluster/).selectOption('cd-2');
+  await page.keyboard.press('Escape');
+  const discard = brief.getByRole('alertdialog', { name: 'Discard unsaved brief' });
+  await discard.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await discard.isVisible(), true);
+  await discard.getByRole('button', { name: 'Keep Editing' }).click();
+  assert.equal(await brief.getByLabel(/^Cluster/).inputValue(), 'cd-2');
+  await brief.getByRole('tab', { name: /Discipline Specs/ }).click();
+  await page.keyboard.press('Escape');
+  await brief.getByRole('alertdialog').getByRole('button', { name: 'Discard', exact: true }).click();
+  await brief.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'New Brief', exact: true }).click();
+  assert.equal(await brief.getByRole('tab', { name: 'Brief & Routing' }).getAttribute('aria-selected'), 'true');
+  assert.equal(await brief.evaluate(el => el.contains(document.activeElement)), true, 'Reopened brief must retain focus');
+  await page.keyboard.press('Escape');
+  await page.close();
+
+  const desktop = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await desktop.goto(`${url}?fixture=large`, { waitUntil: 'networkidle' });
+  await desktop.getByRole('checkbox', { name: 'Members with work' }).check();
+  const lane = desktop.locator('#swimlane-u-fixture-0');
+  await lane.waitFor({ state: 'hidden' });
+  await desktop.getByRole('button', { name: /Free Pool.*under 3h today/i }).click();
+  await desktop.getByRole('button', { name: /Jump to Campaign Team Member 0/ }).click();
+  await lane.waitFor({ state: 'visible' });
+  await desktop.waitForFunction(() => document.activeElement?.id === 'swimlane-u-fixture-0');
+  assert.equal(await desktop.getByRole('checkbox', { name: 'Members with work' }).isChecked(), true);
+  await desktop.close();
+
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  await phone.goto(`${url}?fixture=large`, { waitUntil: 'networkidle' });
+  const emptyLane = phone.locator('#swimlane-u-fixture-0');
+  const expand = emptyLane.getByRole('button', { name: /Expand .*workspace/ });
+  await expand.waitFor();
+  await expand.click();
+  await phone.reload({ waitUntil: 'networkidle' });
+  assert.equal(await emptyLane.getByRole('button', { name: /Collapse .*workspace/ }).isVisible(), true);
+  await phone.close();
+
+  const connection = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  await connection.goto(`${url}?clickupErrors=once`, { waitUntil: 'networkidle' });
+  await connection.getByRole('button', { name: 'New Brief', exact: true }).click();
+  const connectionBrief = connection.getByRole('dialog', { name: 'New Brief' });
+  await connectionBrief.getByRole('button', { name: /ClickUp Destination/ }).click();
+  await connectionBrief.locator('#disciplinetaskmodal-clickup-space').selectOption('sp-1');
+  const hierarchyError = connectionBrief.getByRole('alert').filter({ hasText: 'Could not load ClickUp folders and lists' });
+  await hierarchyError.getByRole('button', { name: 'Retry' }).click();
+  await hierarchyError.waitFor({ state: 'detached' });
+  await connectionBrief.locator('#disciplinetaskmodal-clickup-folder').selectOption('f-1');
+  await connectionBrief.locator('#disciplinetaskmodal-clickup-list').selectOption('l-1');
+  const typesError = connectionBrief.getByRole('alert').filter({ hasText: 'Could not load ClickUp task types' });
+  await typesError.getByRole('button', { name: 'Retry' }).click();
+  await typesError.waitFor({ state: 'detached' });
+  await connection.close();
+  console.log('polish: cluster scope, Free Pool reveal, mobile preferences, and ClickUp retries passed');
+} finally {
+  await browser.close();
+}
