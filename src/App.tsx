@@ -139,6 +139,13 @@ function DashboardContent() {
   const [createdBrief, setCreatedBrief] = useState<string | null>(null);
   const [assignmentNotice, setAssignmentNotice] = useState<{ taskId: string; member: string; destination: string; fromPipeline: boolean } | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [characterShortcutsEnabled, setCharacterShortcutsEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('zenflow_character_shortcuts') !== 'off';
+    } catch {
+      return true;
+    }
+  });
   const [helpOpen, setHelpOpen] = useState(false);
   const [showAllMyTasks, setShowAllMyTasks] = useState(false);
   const [queuePrompt, setQueuePrompt] = useState<{ task: Task; kind: 'link' | 'deadline' | 'wip'; status: TaskStatus } | null>(null);
@@ -432,10 +439,11 @@ function DashboardContent() {
     .filter(task => task.status === 'in_progress' || task.status === 'todo')
     .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')) : [], [currentUser, allTasksByUserId]);
 
-  // Global keyboard shortcuts (non-hijacking single-key shortcuts outside inputs)
+  // Global character shortcuts are optional. Escape is handled by the active dialog or menu.
   useEffect(() => {
+    if (!currentUser || !characterShortcutsEnabled) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       const isEditable = Boolean(
         target && (
@@ -480,7 +488,7 @@ function DashboardContent() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [setActiveRoleTab]);
+  }, [currentUser?.id, characterShortcutsEnabled, setActiveRoleTab]);
 
   const handleEditTask = useCallback((task: Task) => {
     setTaskToEdit(task);
@@ -880,22 +888,9 @@ function DashboardContent() {
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             onOpenAnalytics={() => setAnalyticsModalOpen(true)}
+            characterShortcutsEnabled={characterShortcutsEnabled}
             sortByPressure={sortByPressure}
-            onToggleSortByPressure={() => {
-              const next = !sortByPressure;
-              setSortByPressure(next);
-              if (next) {
-                requestAnimationFrame(() => {
-                  const firstOverloaded = roleFilteredUsersRef.current.find(u => {
-                    const list = allTasksByUserId.get(u.id) || [];
-                    return quickWorkloadScore(list) >= 12 || list.filter(t => t.status === 'in_progress').length > 2;
-                  });
-                  if (firstOverloaded) {
-                    document.getElementById(`swimlane-${firstOverloaded.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }
-                });
-              }
-            }}
+            onToggleSortByPressure={() => setSortByPressure(previous => !previous)}
             freePool={
               <FreePoolContainer
                 users={users}
@@ -1305,7 +1300,7 @@ function DashboardContent() {
                 exit={{ opacity: 0, y: 6 }}
                 transition={{ duration: 0.15 }}
                 onClick={e => e.stopPropagation()}
-                className="w-full max-w-sm overflow-hidden"
+                className="w-full max-w-sm overflow-y-auto"
               >
                 <div className="dialog-header">
                   <div className="flex items-center gap-2">
@@ -1321,40 +1316,58 @@ function DashboardContent() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
+                <label className="flex min-h-11 items-center gap-2.5 border-b border-[var(--border-subtle)] px-5 py-3 text-xs font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={characterShortcutsEnabled}
+                    onChange={event => {
+                      const enabled = event.target.checked;
+                      setCharacterShortcutsEnabled(enabled);
+                      try {
+                        localStorage.setItem('zenflow_character_shortcuts', enabled ? 'on' : 'off');
+                      } catch {}
+                    }}
+                  />
+                  Enable single-key shortcuts
+                </label>
                 <dl className="divide-y divide-[var(--border-subtle)] text-xs px-5 py-2">
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Focus workspace search</dt>
-                    <dd className="ledger-badge font-mono">/</dd>
-                  </div>
-                  {canCreatePipelineTask && (
-                    <div className="flex items-center justify-between py-2.5">
-                      <dt className="text-[var(--text-secondary)]">New pipeline brief</dt>
-                      <dd className="ledger-badge font-mono">n</dd>
-                    </div>
+                  {characterShortcutsEnabled && (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
+                        <dt className="text-[var(--text-secondary)]">Focus workspace search</dt>
+                        <dd className="ledger-badge font-mono">/</dd>
+                      </div>
+                      {canCreatePipelineTask && (
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
+                          <dt className="text-[var(--text-secondary)]">New pipeline brief</dt>
+                          <dd className="ledger-badge font-mono">n</dd>
+                        </div>
+                      )}
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
+                        <dt className="text-[var(--text-secondary)]">Switch teams (All / Content / Design)</dt>
+                        <dd className="ledger-badge font-mono">1 / 2 / 3</dd>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
+                        <dt className="text-[var(--text-secondary)]">Toggle Free Pool</dt>
+                        <dd className="ledger-badge font-mono">f</dd>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
+                        <dt className="text-[var(--text-secondary)]">Open workspace analytics</dt>
+                        <dd className="ledger-badge font-mono">a</dd>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
+                        <dt className="text-[var(--text-secondary)]">Open shortcuts reference</dt>
+                        <dd className="ledger-badge font-mono">?</dd>
+                      </div>
+                    </>
                   )}
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Switch teams (All / Content / Design)</dt>
-                    <dd className="ledger-badge font-mono">1 / 2 / 3</dd>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Toggle Free Pool</dt>
-                    <dd className="ledger-badge font-mono">f</dd>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Open workspace analytics</dt>
-                    <dd className="ledger-badge font-mono">a</dd>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
                     <dt className="text-[var(--text-secondary)]">Close active modal or popover</dt>
                     <dd className="ledger-badge font-mono">Esc</dd>
                   </div>
-                  <div className="flex items-center justify-between py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
                     <dt className="text-[var(--text-secondary)]">Open card details</dt>
                     <dd className="ledger-badge font-mono">Click title</dd>
-                  </div>
-                  <div className="flex items-center justify-between py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Toggle shortcuts reference</dt>
-                    <dd className="ledger-badge font-mono">?</dd>
                   </div>
                 </dl>
               </DialogPanel>

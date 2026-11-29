@@ -516,7 +516,6 @@
     transition-duration: 120ms !important;
   }
   .animate-spin { animation: none !important; }
-  .animate-marquee { animation: none !important; width: 100%; overflow-x: auto; }
   .hold-confirm-fill { transform: none !important; clip-path: inset(0 calc((1 - var(--hold-progress, 0)) * 100%) 0 0); }
 }
 
@@ -616,10 +615,88 @@
   animation: marquee 35s linear infinite;
 }
 
+@media (forced-colors: active) {
+  .team-discipline-marker {
+    border-block-end: 2px solid ButtonText;
+  }
+
+  .workspace-jump-bar a[aria-current] {
+    text-decoration: underline 2px;
+  }
+
+  [role='listbox'] [role='option'][data-active] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .animate-marquee:hover,
-.animate-marquee:focus-within,
 .animate-marquee[data-paused="true"] {
   animation-play-state: paused;
+}
+
+.animate-marquee:has(:focus-visible) {
+  animation: none;
+}
+.animate-marquee:has(:focus-visible) > [aria-hidden="true"] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee { animation: none; }
+  .animate-marquee > [aria-hidden="true"] { display: none; }
+  #urgent-task-list:has(.animate-marquee) + button { display: none; }
+}
+
+.assignment-dialog,
+.assignment-candidate-field,
+.connections-dialog {
+  container-type: inline-size;
+}
+
+@media (max-width: 639px), (max-height: 36rem) {
+  .dialog-panel.analytics-dialog {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .analytics-dialog .analytics-results {
+    overflow: visible;
+  }
+
+  .analytics-dialog [data-analytics-scroll-fade] {
+    display: none;
+  }
+}
+
+.assignment-candidate-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5.5rem 3.5rem;
+}
+.assignment-compact-label { display: none; }
+
+@container (width < 17rem) {
+  .assignment-candidate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .assignment-candidate-name { grid-column: 1 / -1; }
+  .assignment-candidate-hours { text-align: start; }
+  .assignment-hours-heading { display: none; }
+  .assignment-compact-label { display: inline; }
+}
+
+@container (width < 20rem) {
+  .assignment-form { overflow-y: auto; }
+  .assignment-form-body { flex: none; overflow: visible; }
+  .dialog-heading-icon { display: none; }
+  .connections-body,
+  .connections-section,
+  .connections-section-body,
+  .connections-auth-row { padding-inline: 10px; }
+  .connections-section { flex-wrap: wrap; }
+  .connections-section > div:first-child { flex-basis: 100%; }
+  .connections-section > div:last-child { margin-inline-start: auto; }
+  .connections-section p { white-space: normal; overflow-wrap: anywhere; }
+  .connections-actions > .button-primary { flex-basis: 100%; }
 }
 
 /* Custom select appearance; shared keyboard focus styling is preserved. */

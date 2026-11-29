@@ -266,12 +266,12 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
           onClick={e => e.stopPropagation()}
-          className="relative w-full max-w-5xl my-auto flex flex-col overflow-hidden"
+          className="assignment-dialog relative w-full max-w-5xl my-auto flex flex-col overflow-hidden"
         >
           {/* Header */}
           <div className="dialog-header">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+              <div className="dialog-heading-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                 <UserCheck className="h-4 w-4" />
               </div>
               <h2 tabIndex={-1} data-autofocus className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
@@ -288,8 +288,8 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-            <div className="p-4 overflow-y-auto flex-1 space-y-3.5">
+          <form onSubmit={handleSubmit} className="assignment-form flex flex-col flex-1 min-h-0">
+            <div className="assignment-form-body p-4 overflow-y-auto flex-1 space-y-3.5">
               {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved assignment" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
 
               {/* Task Snapshot */}
@@ -323,7 +323,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-                <fieldset className="min-w-0" disabled={isSubmitting}>
+                <fieldset className="assignment-candidate-field min-w-0" disabled={isSubmitting}>
                   <legend className="field-label">Member</legend>
                   {memberChoices.length === 0 ? (
                     <div className="callout callout-warning flex items-center gap-2">
@@ -332,10 +332,10 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                     </div>
                   ) : (
                     <>
-                      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem_3.5rem] gap-2 px-2 pb-1 text-xs text-[var(--text-secondary)]">
+                      <div className="assignment-candidate-grid gap-2 px-2 pb-1 text-xs text-[var(--text-secondary)]">
                         <span id="assignment-candidate-range" className="tabular-nums">{visibleCandidateRange ? `${visibleCandidateRange} of ${memberChoices.length}` : `${memberChoices.length} eligible`}</span>
-                        <span className="text-right">Assigned today</span>
-                        <span className="flex items-center justify-end gap-1.5">Load <MetricHelp label="About assignment load points" detail={assignmentLoadHelp} /></span>
+                        <span className="assignment-hours-heading text-right">Assigned today</span>
+                        <span className="flex flex-wrap items-center justify-end gap-1.5">Load <MetricHelp label="About assignment load points" detail={assignmentLoadHelp} /></span>
                       </div>
                       <div ref={candidateScrollRef} onScroll={updateCandidateRange} role="region"
                         aria-label="Eligible candidates" aria-describedby="assignment-candidate-range" tabIndex={0}
@@ -347,8 +347,8 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                           const nameId = `assignment-member-${user.id}-name`;
                           const capacityId = `assignment-member-${user.id}-capacity`;
                           return (
-                            <label key={user.id} className="grid grid-cols-[minmax(0,1fr)_5.5rem_3.5rem] items-center gap-2 min-h-11 px-2 py-1 cursor-pointer has-checked:bg-[var(--accent-soft)] hover:bg-[var(--surface-subtle)]">
-                              <span className="min-w-0 flex items-center gap-2">
+                            <label key={user.id} className="assignment-candidate-grid items-center gap-2 min-h-11 px-2 py-1 cursor-pointer has-checked:bg-[var(--accent-soft)] hover:bg-[var(--surface-subtle)]">
+                              <span className="assignment-candidate-name min-w-0 flex items-center gap-2">
                                 <input type="radio" name="assignment-member" value={user.id}
                                   checked={selectedUserId === user.id} onChange={() => setSelectedUserId(user.id)}
                                   aria-labelledby={`${nameId} ${capacityId}`} className="shrink-0" />
@@ -359,8 +359,12 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                                   </span>
                                 </span>
                               </span>
-                              <span className="text-right text-sm font-semibold tabular-nums" aria-hidden="true">{formatHours(hours)}</span>
-                              <span className="text-right text-xs tabular-nums text-[var(--text-secondary)]" aria-hidden="true">{load} pts</span>
+                              <span className="assignment-candidate-hours text-right text-sm font-semibold tabular-nums" aria-hidden="true">
+                                {formatHours(hours)}<span className="assignment-compact-label"> assigned today</span>
+                              </span>
+                              <span className="text-right text-xs tabular-nums text-[var(--text-secondary)]" aria-hidden="true">
+                                {load} <span className="assignment-compact-label">load </span>pts
+                              </span>
                               <span id={capacityId} className="sr-only">{formatHours(hours)} assigned today, {load} load points.</span>
                             </label>
                           );
@@ -405,7 +409,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                     {/* Deadline & Time Estimate side-by-side to keep modal compact on 700px laptops */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                           <label className="field-label !mb-0 flex items-center gap-1.5" htmlFor="taskassignmentmodal-deadline">
                             <Calendar className="h-3 w-3 text-[var(--accent-ink)]" />
                             <span>
@@ -440,11 +444,11 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
 
                       {/* Time Estimate Specification */}
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <label className="field-label !mb-0 whitespace-nowrap" htmlFor="taskassignmentmodal-field-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                          <label className="field-label !mb-0" htmlFor="taskassignmentmodal-field-2">
                             Time Estimate
                           </label>
-                          <span className="text-[11px] text-[var(--text-secondary)] whitespace-nowrap">
+                          <span className="text-[11px] text-[var(--text-secondary)]">
                             Split across days
                           </span>
                         </div>
@@ -521,7 +525,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
             )}
 
             {/* Footer */}
-            <div className="dialog-footer">
+            <div className="dialog-footer flex-wrap">
               <button
                 type="button"
                 onClick={requestClose}

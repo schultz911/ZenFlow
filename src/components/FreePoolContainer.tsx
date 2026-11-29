@@ -296,7 +296,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                       onSelectUser?.(user);
                     }}
                     aria-labelledby={`${jumpId} ${hoursId}`}
-                    className="free-pool-row-action group flex flex-1 items-center gap-2.5 min-w-0 rounded-[6px] text-left"
+                    className="free-pool-row-action group relative flex flex-1 items-center gap-2.5 min-w-0 rounded-[6px] text-left"
                   >
                     <span id={jumpId} className="sr-only">Jump to {user.name}&apos;s swimlane</span>
                     <span

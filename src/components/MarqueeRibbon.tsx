@@ -58,8 +58,11 @@ export const MarqueeRibbon: React.FC<MarqueeRibbonProps> = React.memo(({
         return;
       }
       const containerWidth = containerRef.current.clientWidth;
-      const contentWidth = contentRef.current.scrollWidth;
-      const uniqueWidth = shouldScroll ? contentWidth / 2 : contentWidth;
+      const first = contentRef.current.firstElementChild as HTMLElement | null;
+      const duplicate = contentRef.current.children[urgentTasks.length] as HTMLElement | undefined;
+      const uniqueWidth = first && duplicate?.offsetWidth
+        ? duplicate.offsetLeft - first.offsetLeft
+        : contentRef.current.scrollWidth;
       setShouldScroll(uniqueWidth > containerWidth + 8);
     };
 
@@ -106,6 +109,22 @@ export const MarqueeRibbon: React.FC<MarqueeRibbonProps> = React.memo(({
             <div
               ref={contentRef}
               data-paused={isPaused ? 'true' : undefined}
+              onFocus={event => {
+                const strip = containerRef.current;
+                if (!strip || !event.target.matches('button:focus-visible')) return;
+                const viewport = strip.getBoundingClientRect();
+                const button = event.target.getBoundingClientRect();
+                if (button.left < viewport.left + 3 || button.width > viewport.width) {
+                  strip.scrollLeft += button.left - viewport.left - 3;
+                } else if (button.right > viewport.right - 3) {
+                  strip.scrollLeft += button.right - viewport.right + 3;
+                }
+              }}
+              onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget) && containerRef.current) {
+                  containerRef.current.scrollLeft = 0;
+                }
+              }}
               className={`${
                 shouldScroll
                   ? 'animate-marquee items-center divide-x divide-red-200/80 dark:divide-red-500/25'
@@ -124,6 +143,7 @@ export const MarqueeRibbon: React.FC<MarqueeRibbonProps> = React.memo(({
                     type="button"
                     aria-hidden={isClone || undefined}
                     tabIndex={isClone ? -1 : undefined}
+                    onMouseDown={isClone ? event => event.preventDefault() : undefined}
                     onClick={() => onTaskClick(task)}
                     title={`Click to inspect or reschedule "${task.title}" (Assigned to ${user?.name || 'Unassigned'})`}
                     className="mobile-tap-control flex items-center gap-1.5 px-2.5 first:pl-0.5 py-1.5 sm:py-0.5 sm:min-h-0 text-left transition-colors cursor-pointer shrink-0 group max-w-none"

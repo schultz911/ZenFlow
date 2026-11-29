@@ -95,6 +95,9 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [darkMode]);
   const [activeDragInfo, setActiveDragInfo] = useState<any>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [accessRequestNotice, setAccessRequestNotice] = useState<{ email: string; deduplicated: boolean } | null>(null);
+  const accessRequestAttempts = useRef(0);
+  const authScenario = params.get('auth');
   const [isClickupConnected, setIsClickupConnected] = useState<boolean>(!isFreshOnboarding);
   const [clickupSpaces, setClickupSpaces] = useState<ClickupSpace[]>(
     isFreshOnboarding ? [] : [{ id: 'sp-1', name: 'ZenClient', private: false }, { id: 'sp-2', name: 'Growth Ops', private: false }]
@@ -178,7 +181,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const value = {
-    currentUser,
+    currentUser: authScenario ? null : currentUser,
     users,
     tasks,
     accessRequests: [],
@@ -200,11 +203,17 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isAuthChecking: false,
     authError,
     setAuthError,
-    accessRequestNotice: null,
-    setAccessRequestNotice: () => {},
+    accessRequestNotice,
+    setAccessRequestNotice,
     syncWithFirestore: async () => ({ success: true, message: 'ok' }),
     purgeAllDatabaseData: async () => ({ success: true, message: 'ok', deletedTaskCount: 0, deletedUserCount: 0 }),
-    loginWithGoogle: async () => currentUser,
+    loginWithGoogle: async () => {
+      if (!authScenario) return currentUser;
+      await new Promise(resolve => setTimeout(resolve, 500));
+      if (authScenario === 'error') throw new Error('Google sign-in was interrupted. Try again.');
+      setAccessRequestNotice({ email: 'sample@example.com', deduplicated: accessRequestAttempts.current++ > 0 });
+      throw Object.assign(new Error('Access request submitted.'), { isAccessRequestSubmitted: true });
+    },
     logout: () => {},
     createUser: async (d: any) => ({ ...d, id: `u-${Date.now()}`, avatarColor: 'from-blue-500 to-cyan-500', createdAt: new Date().toISOString() }),
     updateUserProfile,

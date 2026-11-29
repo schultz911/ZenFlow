@@ -167,7 +167,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                     <motion.span
                       layoutId="active-role-tab-rule"
                       transition={{ duration: 0.18, ease: [0.2, 0.7, 0.2, 1] }}
-                      className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-ink)]"
+                      className="team-discipline-marker absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-ink)]"
                     />
                   )}
                 </button>
@@ -511,7 +511,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                     {tab.count}
                   </span>
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-ink)]" />
+                    <span className="team-discipline-marker absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent-ink)]" />
                   )}
                 </button>
               );

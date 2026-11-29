@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, AlertCircle, ShieldAlert, Loader2, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/DashboardContext';
@@ -15,12 +15,16 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
   const { loginWithGoogle, authError, setAuthError, accessRequestNotice, setAccessRequestNotice } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const pending = useRef(false);
+  const signInButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (authError) setError(authError);
   }, [authError]);
 
   const handleGoogleLogin = async () => {
+    if (pending.current) return;
+    pending.current = true;
     setIsSubmitting(true);
     setError(null);
     setAuthError(null);
@@ -32,9 +36,20 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
       if (!err?.isAccessRequestSubmitted) {
         setError(err.message || 'Google Sign-In failed');
       }
+      const button = signInButton.current;
+      const dialog = button?.closest('[role="dialog"]');
+      const focused = document.activeElement;
+      if (focused === dialog || !dialog?.contains(focused)) {
+        button?.focus();
+      }
     } finally {
+      pending.current = false;
       setIsSubmitting(false);
     }
+  };
+
+  const dismiss = () => {
+    if (canDismiss && !pending.current) onClose();
   };
 
   return (
@@ -47,20 +62,19 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
           transition={{ duration: 0.15 }}
           className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
           onClick={e => {
-            if (canDismiss && e.target === e.currentTarget && !isSubmitting) onClose();
+            if (e.target === e.currentTarget) dismiss();
           }}
         >
           <DialogPanel
             aria-label="Sign in to zenFlow"
-            onClose={canDismiss ? onClose : undefined}
-            busy={isSubmitting || !canDismiss}
+            onClose={dismiss}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="login-modal"
-            className="w-full max-w-md my-auto overflow-hidden"
+            className="w-full max-w-md my-auto"
           >
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -86,7 +100,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
                       <span className="font-flowy text-base font-bold text-[var(--accent-ink)] ml-0.5">Flow</span>
                     </span>
                   </h2>
-                  <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                  <p className="text-[11px] text-[var(--text-secondary)]">
                     Authenticate with your registered Google account.
                   </p>
                 </div>
@@ -94,7 +108,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
               {canDismiss && (
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={dismiss}
                   disabled={isSubmitting}
                   aria-label="Close modal"
                   className="icon-button shrink-0"
@@ -104,34 +118,41 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
               )}
             </div>
 
-            <div className="p-5 space-y-4">
-              {accessRequestNotice && (
-                <div className="callout callout-success flex items-start gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <p className="font-semibold">
-                      {accessRequestNotice.deduplicated ? 'Access Request Already Pending' : 'Access Request Submitted'}
-                    </p>
-                    <p className="text-[11px] opacity-90">
-                      <span className="font-mono">{accessRequestNotice.email}</span> is queued for workspace approval. Try signing in again once a manager adds your account.
-                    </p>
+            <div className="p-5">
+              <p role="status" className="sr-only">{isSubmitting ? 'Verifying Google sign-in.' : ''}</p>
+              <div role="status">
+                {accessRequestNotice && (
+                  <div className="callout callout-success mb-4 flex items-start gap-2.5">
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="font-semibold">
+                        {accessRequestNotice.deduplicated ? 'Access Request Already Pending' : 'Access Request Submitted'}
+                      </p>
+                      <p className="text-[11px] opacity-90">
+                        <span className="font-mono wrap-anywhere">{accessRequestNotice.email}</span> is queued for workspace approval. Try signing in again once a manager adds your account.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
 
-              {error && !accessRequestNotice && (
-                <div className="callout callout-danger flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
-                </div>
-              )}
+              <div role="alert">
+                {error && !accessRequestNotice && (
+                  <div className="callout callout-danger mb-4 flex items-start gap-2">
+                    <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span className="min-w-0 wrap-anywhere">{error}</span>
+                  </div>
+                )}
+              </div>
 
               <button
+                ref={signInButton}
                 type="button"
                 id="google-signin-button"
-                disabled={isSubmitting}
+                aria-disabled={isSubmitting}
+                aria-busy={isSubmitting}
                 onClick={handleGoogleLogin}
-                className="button-secondary w-full !min-h-[40px] gap-2.5 text-xs font-semibold"
+                className="button-secondary w-full !min-h-[40px] gap-2.5 text-xs font-semibold aria-disabled:cursor-wait"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin text-[var(--accent-ink)]" />
@@ -146,7 +167,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({ isOpen, onClose, canDi
                 <span>{isSubmitting ? 'Verifying Credentials...' : 'Continue with Google'}</span>
               </button>
 
-              <div className="callout callout-warning flex items-start gap-2.5">
+              <div className="callout callout-warning mt-4 flex items-start gap-2.5">
                 <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
                 <div className="text-[11px] space-y-0.5">
                   <p className="font-semibold">Authorized Workspace Access</p>

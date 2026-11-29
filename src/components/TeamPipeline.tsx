@@ -471,7 +471,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
             <button
               type="button"
               onClick={onOpenCreateModal}
-              title="Create a new multi-discipline Content or Design pipeline brief (Shortcut: n)"
+              title="Create a new multi-discipline Content or Design pipeline brief"
               className="button-primary mobile-tap-control whitespace-nowrap"
             >
               <Plus className="h-3.5 w-3.5" />

@@ -28,21 +28,35 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [dateError, setDateError] = useState(false);
+  const dateInput = useRef<HTMLInputElement>(null);
   const pending = useRef(false);
   const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(isOpen && Boolean(selectedDate), busy, onCancel);
-  useEffect(() => { if (isOpen) { setSelectedDate(''); setError(''); resetDiscardConfirm(); } }, [isOpen, task?.id, resetDiscardConfirm]);
+  useEffect(() => { if (isOpen) { setSelectedDate(''); setError(''); setDateError(false); resetDiscardConfirm(); } }, [isOpen, task?.id, resetDiscardConfirm]);
 
   const todayStr = formatLocalDateKey();
 
   const targetLabel = targetStatus ? formatTaskStatus(targetStatus) : '';
 
-  const handleApply = async (date: string) => {
-    if (!date || !task || pending.current) return;
+  const selectDate = (date: string) => {
+    setSelectedDate(date);
+    setDateError(false);
+    setError('');
+  };
+
+  const handleApply = async () => {
+    if (!selectedDate || !task || pending.current) return;
+    if (!dateInput.current?.validity.valid || selectedDate < formatLocalDateKey()) {
+      setError('');
+      setDateError(true);
+      dateInput.current?.focus();
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError('');
     try {
-      await onConfirm(task.id, date);
+      await onConfirm(task.id, selectedDate);
     } catch {
       setError('Could not move the task. Your deadline is still here; try again.');
     } finally {
@@ -70,7 +84,7 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
-            className="w-full max-w-md my-auto overflow-hidden"
+            className="w-full max-w-md my-auto"
           >
             {/* Header */}
             <div className="dialog-header">
@@ -133,20 +147,24 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
                   </label>
                   <DateQuickPresets
                     value={selectedDate}
-                    onSelectDate={setSelectedDate}
+                    onSelectDate={selectDate}
                     disabled={busy}
                     includeToday
                   />
                 </div>
                 <input
+                  ref={dateInput}
                   type="date"
                   disabled={busy}
                   min={todayStr}
                   value={selectedDate}
-                  onChange={e => setSelectedDate(e.target.value)}
+                  onChange={e => selectDate(e.target.value)}
+                  aria-invalid={dateError || undefined}
+                  aria-describedby={dateError ? 'deadline-date-error' : undefined}
                   className="field-control tabular-nums cursor-pointer"
                   id="deadlinedemandmodal-field-1"
                 />
+                {dateError && <p id="deadline-date-error" role="alert" className="callout callout-danger mt-2 text-xs">Choose today or a later date.</p>}
               </div>
               {error && <div role="alert" className="callout callout-danger text-xs">{error}</div>}
             </div>
@@ -164,7 +182,7 @@ export const DeadlineDemandModal: React.FC<DeadlineDemandModalProps> = ({
               <button
                 type="button"
                 disabled={!selectedDate || busy}
-                onClick={() => handleApply(selectedDate)}
+                onClick={handleApply}
                 className="button-primary"
               >
                 <Check className="h-3.5 w-3.5" />

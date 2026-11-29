@@ -299,13 +299,13 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="workspace-connections-modal"
-            className="w-full max-w-xl my-auto flex flex-col overflow-hidden"
+            className="connections-dialog w-full max-w-xl my-auto flex flex-col overflow-hidden"
           >
             {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved connection details" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
             {/* Fixed Header */}
             <div className="dialog-header">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                <div className="dialog-heading-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <Layers className="h-4 w-4" />
                 </div>
                 <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
@@ -324,7 +324,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
             </div>
 
             {/* Scrollable Body — Single Hairline-Partitioned Accordion Ledger */}
-            <div className="p-5 overflow-y-auto flex-1">
+            <div className="connections-body p-5 overflow-y-auto flex-1">
               <div className="ledger-frame divide-y divide-[var(--border)]">
                 {/* SECTION 1: Cloud Storage (Firestore) */}
                 <div>
@@ -333,14 +333,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     onClick={() => toggleSection('firestore')}
                     aria-expanded={expandedSections.firestore}
                     aria-controls="firestore-settings"
-                    className="w-full flex items-center justify-between px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
+                    className="connections-section w-full flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                         <Database className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        <h3 className="text-xs font-semibold text-[var(--text-primary)] wrap-anywhere">
                           Cloud Storage (Firestore)
                         </h3>
                         <p className="text-[11px] tabular-nums text-[var(--text-secondary)] truncate">
@@ -373,7 +373,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                   </button>
 
                   {expandedSections.firestore && (
-                    <div id="firestore-settings" className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)]">
+                    <div id="firestore-settings" className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)] connections-section-body">
                       {feedback && (
                         <div
                           role="status"
@@ -391,21 +391,21 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       )}
 
                       <dl className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-subtle)] text-xs">
-                        <div className="flex items-center justify-between px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                           <dt className="text-[var(--text-secondary)]">Project ID</dt>
-                          <dd className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
+                          <dd className="font-mono wrap-anywhere text-[11px] font-semibold text-[var(--text-primary)]">
                             {firestoreStatus?.projectId || 'Not set'}
                           </dd>
                         </div>
 
-                        <div className="flex items-center justify-between px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                           <dt className="text-[var(--text-secondary)]">Database ID</dt>
-                          <dd className="font-mono text-[11px] text-[var(--text-primary)]">
+                          <dd className="font-mono wrap-anywhere text-[11px] text-[var(--text-primary)]">
                             {firestoreStatus?.databaseId || '(default)'}
                           </dd>
                         </div>
 
-                        <div className="flex items-center justify-between px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                           <dt className="text-[var(--text-secondary)]">Persistence Mode</dt>
                           <dd className="font-medium text-[var(--text-primary)]">
                             {isConnected ? 'Cloud Firestore Admin' : 'Local Storage'}
@@ -413,7 +413,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         </div>
 
                         {firestoreStatus?.lastSyncTime && (
-                          <div className="flex items-center justify-between px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                             <dt className="text-[var(--text-secondary)]">Last Synchronized</dt>
                             <dd className="tabular-nums text-[var(--text-secondary)]">
                               {new Date(firestoreStatus.lastSyncTime).toLocaleTimeString()}
@@ -428,12 +428,12 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         )}
                       </dl>
 
-                      <div className="flex gap-2">
+                      <div className="connections-actions flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={handleManualSync}
                           disabled={isSyncing}
-                          className="button-primary flex-1"
+                          className="button-primary flex-1 min-w-0 whitespace-normal"
                         >
                           {isSyncing ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -503,7 +503,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                             </button>
                           </form>
 
-                          <div className="mt-3 pt-3 border-t border-red-200 dark:border-red-500/25 flex items-center justify-between gap-3">
+                          <div className="mt-3 pt-3 border-t border-red-200 dark:border-red-500/25 flex flex-wrap items-center justify-between gap-3">
                             <div className="min-w-0">
                               <p className="text-[11px] font-bold uppercase tracking-wider text-red-700 dark:text-red-400">
                                 Danger Zone
@@ -533,14 +533,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     type="button"
                     onClick={() => toggleSection('clickup')}
                     aria-expanded={expandedSections.clickup}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
+                    className="connections-section w-full flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--surface-subtle)] border border-[var(--border)] text-[var(--text-primary)]">
                         <Key className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        <h3 className="text-xs font-semibold text-[var(--text-primary)] wrap-anywhere">
                           ClickUp API Integration
                         </h3>
                         <p className="text-[11px] tabular-nums text-[var(--text-secondary)] truncate">
@@ -575,7 +575,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                   </button>
 
                   {expandedSections.clickup && (
-                    <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)]">
+                    <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)] connections-section-body">
                       {clickupError && (
                         <div role="alert" className="callout callout-danger flex items-start gap-2">
                           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -595,17 +595,16 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       </p>
                       {isClickupConnected ? (
                         <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-                          <div className="flex items-center justify-between px-3 py-2.5 border-b border-[var(--border-subtle)]">
-                            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>ClickUp API Authenticated</span>
+                          <div className="connections-auth-row flex flex-wrap items-center justify-between gap-x-2 px-3 py-2.5 border-b border-[var(--border-subtle)]">
+                            <div className="flex min-w-0 items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold text-xs">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span className="wrap-anywhere">ClickUp API Authenticated</span>
                             </div>
                             <button
                               onClick={handleDisconnectClickUp}
                               type="button"
                               disabled={isClickupLoading}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
-                              style={{ minHeight: 'auto' }}
+                              className="mobile-tap-control inline-flex max-w-full items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400 hover:underline cursor-pointer"
                             >
                               <Unlink className="w-3.5 h-3.5" />
                               <span>Disconnect</span>
@@ -613,11 +612,11 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                           </div>
 
                           <dl className="divide-y divide-[var(--border-subtle)] text-xs">
-                            <div className="flex items-center justify-between px-3 py-2">
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                               <dt className="text-[var(--text-secondary)]">Personal API Token</dt>
-                              <dd className="font-mono text-[11px] text-[var(--text-primary)]">Active</dd>
+                              <dd className="font-mono wrap-anywhere text-[11px] text-[var(--text-primary)]">Active</dd>
                             </div>
-                            <div className="flex items-center justify-between px-3 py-2">
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                               <dt className="text-[var(--text-secondary)]">Available Spaces</dt>
                               <dd className="font-semibold tabular-nums text-[var(--text-primary)]">
                                 {clickupSpaces.length} space(s)
@@ -683,14 +682,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     type="button"
                     onClick={() => toggleSection('webhook')}
                     aria-expanded={expandedSections.webhook}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
+                    className="connections-section w-full flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
                         <Radio className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        <h3 className="text-xs font-semibold text-[var(--text-primary)] wrap-anywhere">
                           Real-Time ClickUp Webhook
                         </h3>
                         <p className="text-[11px] tabular-nums text-[var(--text-secondary)] truncate">
@@ -731,7 +730,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                   </button>
 
                   {expandedSections.webhook && (
-                    <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)]">
+                    <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)] connections-section-body">
                       {webhookFeedback && (
                         <div
                           role="status"
@@ -749,14 +748,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       )}
 
                       <dl className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-subtle)] text-xs">
-                        <div className="flex items-center justify-between px-3 py-2 gap-2">
-                          <dt className="text-[var(--text-secondary)] shrink-0">Inbound Endpoint</dt>
-                          <dd className="font-mono text-[11px] text-[var(--text-primary)] truncate">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2 gap-2">
+                          <dt className="text-[var(--text-secondary)]">Inbound Endpoint</dt>
+                          <dd className="font-mono wrap-anywhere text-[11px] text-[var(--text-primary)]">
                             {clickupWebhookStatus?.endpointUrl || '/api/clickup/webhook'}
                           </dd>
                         </div>
 
-                        <div className="flex items-center justify-between px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                           <dt className="text-[var(--text-secondary)]">Events Ingested</dt>
                           <dd className="font-semibold tabular-nums text-[var(--text-primary)]">
                             {clickupWebhookStatus?.totalEventsCount ?? 0} events received
@@ -764,7 +763,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         </div>
 
                         {clickupWebhookStatus?.lastEventAt && (
-                          <div className="flex items-center justify-between px-3 py-2">
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                             <dt className="text-[var(--text-secondary)]">Last Inbound Event</dt>
                             <dd className="tabular-nums text-[var(--text-secondary)]">
                               {new Date(clickupWebhookStatus.lastEventAt).toLocaleTimeString()} ({clickupWebhookStatus.lastEventAction || 'event'})
@@ -806,14 +805,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                     type="button"
                     onClick={() => toggleSection('audit')}
                     aria-expanded={expandedSections.audit}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
+                    className="connections-section w-full flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                         <ShieldCheck className="h-3.5 w-3.5" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        <h3 className="text-xs font-semibold text-[var(--text-primary)] wrap-anywhere">
                           SOC2 Compliance Audit Stream
                         </h3>
                       </div>
@@ -833,28 +832,28 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                   </button>
 
                   {expandedSections.audit && (
-                    <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)]">
+                    <div className="p-4 border-t border-[var(--border-subtle)] space-y-3 bg-[var(--surface-muted)] connections-section-body">
                       <dl className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-subtle)] text-xs">
-                        <div className="flex items-center justify-between gap-2 px-3 py-2">
-                          <dt className="text-[var(--text-secondary)] shrink-0">Persistence Storage</dt>
-                          <dd className="font-mono text-[11px] text-[var(--text-primary)] truncate">
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                          <dt className="text-[var(--text-secondary)]">Persistence Storage</dt>
+                          <dd className="font-mono wrap-anywhere text-[11px] text-[var(--text-primary)]">
                             Firestore /compliance_audit_logs &amp; local log
                           </dd>
                         </div>
 
-                        <div className="flex items-center justify-between gap-2 px-3 py-2">
-                          <dt className="text-[var(--text-secondary)] shrink-0">Audit Coverage</dt>
-                          <dd className="text-[var(--text-secondary)] text-right">
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                          <dt className="text-[var(--text-secondary)]">Audit Coverage</dt>
+                          <dd className="text-[var(--text-secondary)]">
                             Reassignments, hours overrides, permissions &amp; deletions
                           </dd>
                         </div>
                       </dl>
 
-                      <div className="flex gap-2">
+                      <div className="connections-actions flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={downloadAuditLogs}
-                          className="button-primary flex-1"
+                          className="button-primary flex-1 min-w-0 whitespace-normal"
                         >
                           <Download className="h-3.5 w-3.5" />
                           <span>Download Audit Stream (NDJSON)</span>

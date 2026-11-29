@@ -1,5 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { useAnchoredPopover } from '../hooks/useAnchoredPopover';
 
@@ -12,35 +11,59 @@ export function MetricHelp({ label, detail }: { label: string; detail: string })
   const id = useId();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLSpanElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  useLayoutEffect(() => {
+    const popover = popoverRef.current;
+    if (!open || !popover) return;
+    // The top layer avoids clipping without moving the help outside its dialog.
+    popover.showPopover();
+    return () => popover.hidePopover();
+  }, [open]);
   const { position } = useAnchoredPopover({ isOpen: open, triggerRef, popoverRef, onClose: close, dismissOnOutOfView: true });
 
   return (
-    <span className="inline-flex shrink-0">
+    <span className="inline-flex shrink-0" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) close();
+    }}>
       <button
         ref={triggerRef}
         type="button"
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
-        aria-describedby={open ? id : undefined}
+        aria-describedby={open ? `${id}-text` : undefined}
         onClick={() => setOpen(value => !value)}
-        onBlur={close}
-        className="relative inline-grid h-3.5 min-h-0 w-3.5 place-items-center rounded text-[var(--text-primary)] hover:bg-[var(--accent-soft)] focus-visible:bg-[var(--accent-soft)] aria-expanded:bg-[var(--accent-soft)] cursor-pointer before:absolute before:-inset-1.5 before:content-['']"
+        className="mobile-tap-square relative inline-grid h-3.5 min-h-0 w-3.5 place-items-center rounded text-[var(--text-primary)] hover:bg-[var(--accent-soft)] focus-visible:bg-[var(--accent-soft)] aria-expanded:bg-[var(--accent-soft)] cursor-pointer before:absolute before:-inset-1.5 before:content-[''] pointer-coarse:before:content-none"
       >
         <Info aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.5} />
       </button>
       <span role="status" className="sr-only">{open ? detail : null}</span>
-      {createPortal(<div
+      <span
         id={id}
         ref={popoverRef}
-        className="menu-surface fixed z-50 w-56 rounded-[7px] border border-[var(--border)] p-2.5 text-left text-xs font-normal text-[var(--text-primary)]"
+        popover="manual"
+        className="menu-surface fixed inset-auto m-0 max-h-[calc(100dvh-20px)] w-56 max-w-[calc(100vw-20px)] flex-col overflow-hidden rounded-[7px] border border-[var(--border)] text-left text-xs font-normal text-[var(--text-primary)] open:flex"
         style={open && position ? position : { visibility: 'hidden' }}
-        hidden={!open}
       >
-        {open ? detail : null}
-      </div>, document.body)}
+        <span id={`${id}-text`} tabIndex={open ? 0 : -1} className="block min-h-0 overflow-y-auto wrap-anywhere p-2.5 focus-visible:outline-offset-[-2px]">
+          {detail}
+        </span>
+        <span className="flex shrink-0 justify-end border-t border-[var(--border)] p-1">
+          <button
+            type="button"
+            aria-label="Close metric help"
+            className="button-secondary mobile-tap-control"
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => {
+              triggerRef.current?.focus({ preventScroll: true });
+              close();
+            }}
+          >
+            Close
+          </button>
+        </span>
+      </span>
     </span>
   );
 }

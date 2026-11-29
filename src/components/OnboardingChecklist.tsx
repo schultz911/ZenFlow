@@ -275,11 +275,10 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Dismiss workspace setup"
             className="mobile-tap-control inline-flex items-center gap-1 rounded-[5px] px-2 py-1 sm:min-h-0 text-[11px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
             <span>Skip for now</span>
-            <X className="h-3.5 w-3.5" />
+            <X aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
         </div>
       </section>
@@ -327,14 +326,14 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         aria-label="Workspace Setup"
         className={`ledger-frame mb-4 ${forceOpen || mobileOpen ? 'block' : 'hidden sm:block'}`}
       >
-      <div className="ledger-band flex items-center justify-between gap-4 px-4 py-2.5 sm:px-5">
-        <div className="flex items-center gap-2.5">
+      <div className="ledger-band flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <p className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">Workspace Setup</p>
           <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
             {completedCount}/{totalSteps} complete
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!forceOpen && step1Done && (
             <button
               type="button"
@@ -400,7 +399,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           </div>
 
           {!step1Done && (
-            <form onSubmit={handleConnectKey} className="flex items-center gap-2 shrink-0">
+            <form onSubmit={handleConnectKey} className="flex min-w-0 flex-wrap items-center gap-2">
               <input
                 type="password"
                 value={apiKeyInput}
@@ -409,7 +408,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
                 aria-label="Personal ClickUp API key"
                 aria-invalid={Boolean(keyError)}
                 aria-describedby={keyError ? 'onboarding-key-error' : undefined}
-                className="field-control w-48 font-mono"
+                className="field-control w-48 max-w-full font-mono"
               />
               <button
                 type="submit"

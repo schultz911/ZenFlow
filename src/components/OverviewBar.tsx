@@ -4,7 +4,6 @@ import React, { useMemo, useState, useEffect, useLayoutEffect, useRef } from 're
 import { useAuth, useBoardUi, useWorkspace } from '../context/DashboardContext';
 import { handleRovingMenuKeyDown } from '../hooks/useAnchoredPopover';
 import {
-  exportWorkspaceXLS,
   exportWorkspaceJSON,
   quickWorkloadScore,
   calculateTeamUtilization,
@@ -35,6 +34,7 @@ interface OverviewBarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onOpenAnalytics: () => void;
+  characterShortcutsEnabled: boolean;
   freePool: React.ReactNode;
   sortByPressure?: boolean;
   onToggleSortByPressure?: () => void;
@@ -44,6 +44,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
   searchQuery,
   onSearchChange,
   onOpenAnalytics,
+  characterShortcutsEnabled,
   freePool,
   sortByPressure = false,
   onToggleSortByPressure,
@@ -68,6 +69,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
   const boardMenuPopRef = useRef<HTMLDivElement>(null);
   const pendingMenuFocusRef = useRef<{ menu: 'board' | 'mobile' | 'export'; target: 'first' | 'last' } | null>(null);
   const [mobileMetricsExpanded, setMobileMetricsExpanded] = useState(false);
+  const [workbookStatus, setWorkbookStatus] = useState<'idle' | 'preparing' | 'error'>('idle');
   const isSearchPending = localSearch !== searchQuery;
 
   useLayoutEffect(() => {
@@ -109,6 +111,53 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
       }
     }
   };
+
+  const closeActionsMenu = (menu: 'mobile' | 'export') => {
+    if (menu === 'mobile') {
+      setShowMobileActionsMenu(false);
+      document.getElementById('mobile-actions-menu-btn')?.focus({ preventScroll: true });
+    } else {
+      setShowExportMenu(false);
+      document.getElementById('export-workspace-btn')?.focus({ preventScroll: true });
+    }
+  };
+
+  const exportWorkbook = async (menu: 'mobile' | 'export') => {
+    closeActionsMenu(menu);
+    setWorkbookStatus('preparing');
+    try {
+      const { downloadWorkspaceWorkbook } = await import('../utils/workspaceReport');
+      await downloadWorkspaceWorkbook(tasks, users);
+      setWorkbookStatus('idle');
+    } catch {
+      setWorkbookStatus('error');
+    }
+  };
+
+  const renderExportItems = (menu: 'mobile' | 'export') => (
+    <>
+      <button type="button" role="menuitem" className="menu-item" disabled={workbookStatus === 'preparing'} onClick={() => void exportWorkbook(menu)}>
+        <FileSpreadsheet aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <span>Export Excel Report</span>
+      </button>
+      <button type="button" role="menuitem" className="menu-item" onClick={() => {
+        exportWorkspaceJSON(tasks, users);
+        closeActionsMenu(menu);
+      }}>
+        <FileCode aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />
+        <span>Export workspace backup (JSON)</span>
+      </button>
+      {canManageMembers && (
+        <button id={menu === 'export' ? 'export-audit-ndjson-btn' : undefined} type="button" role="menuitem" className="menu-item" onClick={() => {
+          downloadAuditLogs();
+          closeActionsMenu(menu);
+        }}>
+          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>Download audit stream (NDJSON)</span>
+        </button>
+      )}
+    </>
+  );
 
   useEffect(() => {
     const dismiss = (event: KeyboardEvent) => {
@@ -257,7 +306,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                 title={
                   sortByPressure
                     ? 'Overloaded members sorted first — click to restore default board order'
-                    : 'Click to jump to overloaded members and sort by pressure'
+                    : 'Sort member lanes by workload pressure'
                 }
                 className={`inline-flex min-h-6 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer hover:bg-[var(--surface-muted)] ${
                   sortByPressure ? 'ring-2 ring-blue-500/35 ring-offset-1 ring-offset-[var(--surface-muted)]' : ''
@@ -357,12 +406,12 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
           <input
             id="task-search-input"
             aria-label="Search tasks, members, clients, and projects"
-            aria-keyshortcuts="/"
+            aria-keyshortcuts={characterShortcutsEnabled ? '/' : undefined}
             type="text"
             value={localSearch}
             onChange={e => setLocalSearch(e.target.value)}
             placeholder="Search tasks, members, clients..."
-            title="Search tasks, members, clients, and projects (Shortcut: /)"
+            title="Search tasks, members, clients, and projects"
             className="mobile-tap-control w-full rounded-[7px] border border-[var(--border)] bg-[var(--surface)] py-1.5 pl-9 pr-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
           />
           {localSearch && (
@@ -493,8 +542,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    setShowMobileActionsMenu(false);
-                    document.getElementById('mobile-actions-menu-btn')?.focus();
+                    closeActionsMenu('mobile');
                     onOpenAnalytics();
                   }}
                   className="menu-item cursor-pointer"
@@ -503,42 +551,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   <span>View Analytics</span>
                 </button>
                 <div role="separator" className="my-1 border-t border-[var(--border-subtle)]" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowMobileActionsMenu(false);
-                    exportWorkspaceXLS(tasks, users);
-                  }}
-                  className="menu-item cursor-pointer"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Export Excel Report</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowMobileActionsMenu(false);
-                    exportWorkspaceJSON(tasks, users);
-                  }}
-                  className="menu-item cursor-pointer"
-                >
-                  <FileCode className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                  <span>Export JSON Audit</span>
-                </button>
-                {canManageMembers && (<button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowMobileActionsMenu(false);
-                    downloadAuditLogs();
-                  }}
-                  className="menu-item cursor-pointer"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Download SOC2 Audit</span>
-                </button>)}
+                {renderExportItems('mobile')}
               </div>
             )}
           </div>
@@ -547,7 +560,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
             id="view-analytics-btn"
             type="button"
             onClick={onOpenAnalytics}
-            title="Open executive workspace analytics modal (Shortcut: a)"
+            aria-keyshortcuts={characterShortcutsEnabled ? 'A' : undefined}
             className="hidden sm:inline-flex button-secondary mobile-tap-control"
           >
             <BarChart3 className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
@@ -584,47 +597,14 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                 onKeyDown={e => handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget)}
                 className="menu-surface absolute right-0 mt-1.5 w-52 rounded-[9px] border border-[var(--border)] p-1 z-20"
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    exportWorkspaceXLS(tasks, users);
-                  }}
-                  className="menu-item cursor-pointer"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span>Export Excel Report</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    exportWorkspaceJSON(tasks, users);
-                  }}
-                  className="menu-item cursor-pointer"
-                >
-                  <FileCode className="h-3.5 w-3.5 text-[var(--accent-ink)]" />
-                  <span>Export JSON Audit</span>
-                </button>
-                {canManageMembers && (<button
-                  id="export-audit-ndjson-btn"
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    downloadAuditLogs();
-                  }}
-                  className="menu-item cursor-pointer"
-                >
-                  <ShieldCheck className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                  <span>Download SOC2 Audit</span>
-                </button>)}
+                {renderExportItems('export')}
               </div>
             )}
           </div>
         </div>
+      </div>
+      <div role="status" className={workbookStatus === 'idle' ? 'sr-only' : 'text-xs text-[var(--text-secondary)]'}>
+        {workbookStatus === 'preparing' ? 'Preparing Excel report…' : workbookStatus === 'error' ? 'Could not prepare the Excel report. Open export options to try again.' : ''}
       </div>
     </div>
   );

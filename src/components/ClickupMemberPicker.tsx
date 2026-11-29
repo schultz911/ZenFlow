@@ -28,6 +28,8 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputWrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const changeButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
   const listboxId = useId();
 
   const selectedMember = useMemo(() => {
@@ -46,8 +48,22 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
     );
   }, [members, searchQuery]);
 
-  // Click outside to close dropdown
+  const selectMember = (member: ClickupMember | null) => {
+    returnFocus.current = true;
+    onSelect(member);
+    setIsOpen(false);
+    setSearchQuery('');
+  };
+
+  useLayoutEffect(() => {
+    if (isOpen || !returnFocus.current) return;
+    (changeButtonRef.current ?? inputRef.current)?.focus({ preventScroll: true });
+    returnFocus.current = false;
+  }, [isOpen, selectedMember]);
+
+  // Outside clicks can land on an element that never receives focus.
   useEffect(() => {
+    if (!isOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false);
@@ -55,11 +71,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [searchQuery, isOpen]);
+  }, [isOpen]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -102,33 +114,31 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
   }, [activeIndex, isOpen, listboxId, totalOptions]);
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setIsOpen(true);
-      setActiveIndex(prev => (prev + 1) % Math.max(1, totalOptions));
+      setActiveIndex(prev => isOpen ? (prev + 1) % totalOptions : 0);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setIsOpen(true);
-      setActiveIndex(prev => (prev - 1 + Math.max(1, totalOptions)) % Math.max(1, totalOptions));
+      setActiveIndex(prev => isOpen ? (prev - 1 + totalOptions) % totalOptions : totalOptions - 1);
     } else if (e.key === 'Enter' && isOpen) {
       e.preventDefault();
-      if (activeIndex === 0) {
-        onSelect(null);
-      } else {
-        const picked = filteredMembers[activeIndex - 1];
-        if (picked) onSelect(picked);
-      }
-      setIsOpen(false);
-      setSearchQuery('');
+      const member = activeIndex === 0 ? null : filteredMembers[activeIndex - 1];
+      if (member !== undefined) selectMember(member);
     } else if (e.key === 'Escape' && isOpen) {
       e.preventDefault();
       e.stopPropagation();
+      returnFocus.current = Boolean(selectedMember);
       setIsOpen(false);
     }
   };
 
   return (
-    <div className="space-y-2" ref={containerRef}>
+    <div className="space-y-2" ref={containerRef} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+    }}>
       {/* Current selection summary if selected and not actively searching */}
       {selectedMember && !isOpen ? (
         <div className="flex items-center justify-between rounded-[7px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-2.5 transition-colors">
@@ -161,9 +171,11 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
 
           <div className="flex items-center gap-1.5 shrink-0">
             <button
+              ref={changeButtonRef}
               type="button"
               disabled={disabled}
               onClick={() => {
+                setActiveIndex(0);
                 setIsOpen(true);
                 setTimeout(() => inputRef.current?.focus(), 50);
               }}
@@ -175,7 +187,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
             <button
               type="button"
               disabled={disabled}
-              onClick={() => onSelect(null)}
+              onClick={() => selectMember(null)}
               title="Clear ClickUp mapping"
               aria-label="Clear ClickUp mapping"
               className="rounded-[5px] p-1 text-[var(--text-muted)] hover:text-red-600 dark:hover:text-red-400 hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
@@ -203,10 +215,22 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
               aria-activedescendant={isOpen ? `${listboxId}-opt-${activeIndex}` : undefined}
               disabled={disabled}
               value={searchQuery}
-              onFocus={() => setIsOpen(true)}
+              onFocus={() => {
+                if (!returnFocus.current) {
+                  setActiveIndex(0);
+                  setIsOpen(true);
+                }
+              }}
+              onClick={() => {
+                if (!isOpen) {
+                  setActiveIndex(0);
+                  setIsOpen(true);
+                }
+              }}
               onKeyDown={handleInputKeyDown}
               onChange={e => {
                 setSearchQuery(e.target.value);
+                setActiveIndex(0);
                 setIsOpen(true);
               }}
               placeholder="Search ClickUp member by name or email..."
@@ -216,7 +240,11 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
               <button
                 type="button"
                 aria-label="Clear ClickUp search"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setActiveIndex(0);
+                  inputRef.current?.focus();
+                }}
                 className="mobile-tap-square sm:min-w-0 sm:min-h-0 absolute inset-y-0 right-0 flex items-center pr-2.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -237,13 +265,12 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                 id={`${listboxId}-opt-0`}
                 role="option"
                 aria-selected={!selectedMemberId}
+                data-active={activeIndex === 0 || undefined}
                 type="button"
-                onClick={() => {
-                  onSelect(null);
-                  setIsOpen(false);
-                  setSearchQuery('');
-                }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-xs transition-colors cursor-pointer ${
+                tabIndex={-1}
+                onMouseDown={event => event.preventDefault()}
+                onClick={() => selectMember(null)}
+                className={`mobile-tap-control w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-xs transition-colors cursor-pointer ${
                   !selectedMemberId
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] font-semibold'
                     : activeIndex === 0
@@ -279,13 +306,12 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                       id={`${listboxId}-opt-${optionIndex}`}
                       role="option"
                       aria-selected={isCurrent}
+                      data-active={activeIndex === optionIndex || undefined}
                       type="button"
-                      onClick={() => {
-                        onSelect(m);
-                        setIsOpen(false);
-                        setSearchQuery('');
-                      }}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-xs transition-colors cursor-pointer ${
+                      tabIndex={-1}
+                      onMouseDown={event => event.preventDefault()}
+                      onClick={() => selectMember(m)}
+                      className={`mobile-tap-control w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] text-xs transition-colors cursor-pointer ${
                         isCurrent
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] font-semibold'
                           : activeIndex === optionIndex

@@ -6,7 +6,7 @@ import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { useWorkspace } from '../context/DashboardContext';
 import { User, Task, AnalyticsScope, AnalyticsTimeframe, AnalyticsSnapshot } from '../types';
-import { getAnalyticsClock } from '../domain/analyticsDate';
+import { getAnalyticsClock, isAnalyticsDate } from '../domain/analyticsDate';
 import {
   calculateTasksEfficiency,
   formatHours,
@@ -110,30 +110,37 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState<string>('');
 
-  const requestedDates = useMemo(() => {
-    if (timeframe === 'today') return [today];
-    const workspaceDate = parseLocalDate(today)!;
+  const { start, end } = useMemo(() => {
+    if (timeframe === 'today') return { start: today, end: today };
     if (timeframe === 'week') {
-      const monday = new Date(workspaceDate);
+      const monday = parseLocalDate(today)!;
       monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
-      return Array.from({ length: 7 }, (_, day) =>
-        formatLocalDateKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + day))
-      );
+      const sunday = new Date(monday);
+      sunday.setDate(sunday.getDate() + 6);
+      return { start: formatLocalDateKey(monday), end: formatLocalDateKey(sunday) };
     }
-    const start = parseLocalDate(customDate);
-    const end = parseLocalDate(isRangeMode ? customEndDate : customDate);
-    if (!start || !end || start > end) return [];
-    const dates: string[] = [];
-    for (const day = new Date(start); day <= end && dates.length < 366; day.setDate(day.getDate() + 1)) {
-      dates.push(formatLocalDateKey(day));
-    }
-    return dates;
+    const endDate = isRangeMode ? customEndDate : customDate;
+    if (!isAnalyticsDate(customDate) || !isAnalyticsDate(endDate) || customDate > endDate) return {};
+    return { start: customDate, end: endDate };
   }, [timeframe, today, customDate, customEndDate, isRangeMode]);
 
-  const start = requestedDates[0];
-  const end = requestedDates.at(-1);
   const requestedHistory = Boolean(start && end && end < today);
   const futureOnly = Boolean(start && start > today);
+  const showUtilizationDateYear = start?.slice(0, 4) !== end?.slice(0, 4);
+  const { liveDates, projectionTooLong } = useMemo(() => {
+    const liveDates: string[] = [];
+    if (!start || !end || requestedHistory || futureOnly) return { liveDates, projectionTooLong: false };
+    const lastDay = parseLocalDate(end)!;
+    const day = parseLocalDate(today)!;
+    for (; day <= lastDay && liveDates.length < 366; day.setDate(day.getDate() + 1)) {
+      liveDates.push(formatLocalDateKey(day));
+    }
+    return { liveDates, projectionTooLong: day <= lastDay };
+  }, [start, end, today, requestedHistory, futureOnly]);
+  const rangeError = !start ? 'Select a valid date range.'
+    : projectionTooLong ? 'Choose an end date within 366 days of today, including today.'
+    : '';
+  const rangeMessageId = useId();
   const historyKey = `${start}/${end}`;
   const [historical, setHistorical] = useState<{ key: string; snapshot: AnalyticsSnapshot | null; error?: string }>();
   useEffect(() => {
@@ -153,7 +160,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const snapshot = past?.snapshot;
   const isLocked = Boolean(snapshot);
   const lockLabel = snapshot ? `Locked snapshot · ${snapshot.date}` : requestedHistory ? 'Historical analytics' : `Live · ${today}`;
-  const unavailable = !start ? 'Select a valid date range.'
+  const unavailable = rangeError ? rangeError
     : futureOnly ? 'Analytics are unavailable for future dates.'
     : requestedHistory && !snapshot ? (past?.error || (past ? 'No historical snapshot was saved for this period.' : 'Loading historical analytics…'))
     : '';
@@ -165,7 +172,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const reportDate = snapshot?.date ?? today;
   const capturedMs = snapshot ? Date.parse(snapshot.capturedAt) : undefined;
   const dateRange = useMemo(() => requestedHistory ? (snapshot ? [reportDate] : []) :
-    requestedDates.filter(date => date >= today), [requestedDates, reportDate, requestedHistory, snapshot, today]);
+    projectionTooLong ? [] : liveDates, [liveDates, projectionTooLong, reportDate, requestedHistory, snapshot]);
 
   // Delivery units extracted across workspace
   const deliveryUnits = useMemo(() => {
@@ -575,7 +582,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
           onClick={e => e.stopPropagation()}
-          className="relative w-full max-w-6xl my-auto flex flex-col overflow-hidden"
+          className="analytics-dialog relative w-full max-w-6xl my-auto flex flex-col overflow-hidden"
         >
           {/* Ruled Dialog Header */}
           <div className="dialog-header">
@@ -636,6 +643,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   <input
                     type="date"
                     aria-label="Analytics start date"
+                    aria-describedby={rangeError ? rangeMessageId : undefined}
                     value={customDate}
                     onChange={e => setCustomDate(e.target.value)}
                     className="bg-transparent text-xs text-[var(--text-primary)] focus:outline-none cursor-pointer"
@@ -649,6 +657,8 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                       <input
                         type="date"
                         aria-label="Analytics end date"
+                        aria-invalid={Boolean(rangeError)}
+                        aria-describedby={rangeError ? rangeMessageId : undefined}
                         value={customEndDate}
                         onChange={e => setCustomEndDate(e.target.value)}
                         className="bg-transparent text-xs text-[var(--text-primary)] focus:outline-none cursor-pointer"
@@ -758,11 +768,11 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
 
           {/* Modal Scrollable Content */}
           <div ref={scrollRef} onScroll={updateScrollCue} role="region" aria-label="Analytics results" tabIndex={0}
-            className="min-h-0 flex-1 overflow-y-auto bg-[var(--canvas)] focus-visible:outline-offset-[-2px]">
+            className="analytics-results min-h-0 flex-1 overflow-y-auto bg-[var(--canvas)] focus-visible:outline-offset-[-2px]">
             <div ref={contentRef} className="p-4 sm:p-5 space-y-4">
             {unavailable ? (
               <div className="ledger-frame p-8 text-center space-y-3">
-                <p role="status" className="text-xs font-medium text-[var(--text-secondary)]">{unavailable}</p>
+                <p id={rangeMessageId} role="status" className="text-xs font-medium text-[var(--text-secondary)]">{unavailable}</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -781,9 +791,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 {snapshot.date !== end ? ' No snapshot was saved for the end of the selected period.' : ''}
               </p>
             )}
-            {!snapshot && requestedDates.length > 1 && (
+            {!snapshot && start !== end && (
               <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                Headline utilization, time totals and efficiency are as of {reportDate}. The utilization exceptions below cover remaining selected dates.
+                Headline utilization, time totals and efficiency are as of {reportDate}. The utilization exceptions below cover selected dates from {reportDate} onward.
               </p>
             )}
 
@@ -982,17 +992,27 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                       <div className="text-[11px] text-[var(--text-secondary)] pt-2 border-t border-[var(--border-subtle)]">
                         <span className="font-semibold text-[var(--text-secondary)] block mb-1">Underutilized Dates</span>
                         <div className="flex flex-wrap gap-1 tabular-nums">
-                          {item.dates.slice(0, 4).map(d => (
-                            <span key={d} className="ledger-badge !font-medium">
-                              {formatDateOnly(d)}
-                            </span>
+                          {item.dates.slice(0, 4).map(date => (
+                            <time key={date} dateTime={date} className="ledger-badge !font-medium">
+                              {formatDateOnly(date)}{showUtilizationDateYear && `, ${date.slice(0, 4)}`}
+                            </time>
                           ))}
-                          {item.dates.length > 4 && (
-                            <span className="ledger-badge !font-medium">
-                              +{item.dates.length - 4} more
-                            </span>
-                          )}
                         </div>
+                        {item.dates.length > 4 && (
+                          <details className="mt-1" key={`${start}/${end}`}>
+                            <summary className="mobile-tap-control min-h-6 content-center cursor-pointer font-semibold text-[var(--accent-ink)] hover:underline"
+                              aria-label={`${item.dates.length - 4} more dates for ${item.user.name}`}>
+                              {item.dates.length - 4} more dates
+                            </summary>
+                            <div className="flex flex-wrap gap-1 pt-1 tabular-nums">
+                              {item.dates.slice(4).map(date => (
+                                <time key={date} dateTime={date} className="ledger-badge !font-medium">
+                                  {formatDateOnly(date)}{showUtilizationDateYear && `, ${date.slice(0, 4)}`}
+                                </time>
+                              ))}
+                            </div>
+                          </details>
+                        )}
                       </div>
                     </div>
                   ))}
