@@ -100,7 +100,7 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
     <>
       {/* Administrator Privileges Toggle */}
       <div
-        className={`rounded-[7px] border px-[12px] py-2.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+        className={`rounded-[7px] border px-[12px] py-2.5 flex items-center justify-between gap-3 transition-colors ${
           !canAssignAdmin
             ? 'opacity-50 bg-[var(--surface-subtle)] border-[var(--border)]'
             : isAdministrator
@@ -113,7 +113,7 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
             : 'Administrator privileges are restricted to Superadmins and other Administrators'
         }
       >
-        <div className="flex items-start gap-2.5 min-w-0 max-w-full">
+        <div className="flex flex-1 items-start gap-2.5 min-w-0">
           <div className={`hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] ${
             isAdministrator
               ? 'bg-[#1d4ed8]/15 text-[var(--accent-ink)]'
