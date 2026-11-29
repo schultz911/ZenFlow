@@ -60,7 +60,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ] : params.get('ownership') === 'long-name' ? fixtureUsers.map(user =>
     user.id === 'u-content' ? { ...user, name: 'Ava Alexandra Writer With an Unusually Long Display Name' } : user
   ) : fixtureUsers);
-  const [tasks, setTasks] = useState<Task[]>(() => emptyFixture ? [] : stressFixture ? [
+  const [tasks, setTasks] = useState<Task[]>(() => params.get('onboarding') === 'linked-other' ? fixtureTasks.map(task => task.id === 't-active' ? { ...task, clickupTaskId: 'foreign-task' } : task) : emptyFixture ? [] : stressFixture ? [
     ...fixtureTasks,
     ...Array.from({ length: 1000 }, (_, i): Task => ({
       ...fixtureTasks[0],
@@ -148,7 +148,12 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setUsers(prev => prev.map((u, idx) => (idx === 0 ? { ...u, selectedClickupSpaceId: spaceId, selectedClickupSpaceName: spaceName } : u)));
   }, []);
 
+  const failSyncOnce = useRef(params.get('sync') === 'fail-once');
   const syncUserTasksWithClickUp = useCallback(async () => {
+    if (failSyncOnce.current) {
+      failSyncOnce.current = false;
+      return { success: false, syncedCount: 1, archivedCount: 0, message: 'Sent 1 of 2 tasks to ClickUp. 1 failed. Retry to finish syncing.' };
+    }
     return { success: true, syncedCount: 2, archivedCount: 0, message: 'Sent 2 task(s) to ClickUp.' };
   }, []);
 

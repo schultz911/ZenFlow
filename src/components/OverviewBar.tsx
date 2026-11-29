@@ -222,7 +222,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
       <section id="workspace-overview" tabIndex={-1} className="ledger-frame" aria-label="Team overview">
         <div className="ledger-band flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between px-4 py-1.5 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
-            <div className="flex items-baseline gap-2.5 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 min-w-0">
               <h1 className="text-lg font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
                 {activeRoleTab === 'all' ? 'All Teams' : activeRoleTab === 'content' ? 'Content' : 'Design'}
               </h1>
@@ -250,8 +250,8 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                 aria-pressed={sortByPressure}
                 aria-label={
                   sortByPressure
-                    ? `${overloadedMembersCount} ${overloadedMembersCount === 1 ? 'member' : 'members'} at least 12 points — Sorted`
-                    : `${overloadedMembersCount} ${overloadedMembersCount === 1 ? 'member' : 'members'} at least 12 points — Sort overloaded first`
+                    ? `${overloadedMembersCount} ${overloadedMembersCount === 1 ? 'member' : 'members'} at 12 points or more · Sorted`
+                    : `${overloadedMembersCount} ${overloadedMembersCount === 1 ? 'member' : 'members'} at 12 points or more · Sort overloaded first`
                 }
                 onClick={onToggleSortByPressure}
                 title={

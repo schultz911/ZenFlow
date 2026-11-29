@@ -590,6 +590,9 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         </div>
                       )}
 
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        zenFlow sends assigned tasks to ClickUp and controls titles, status, estimates and set deadlines; changes to these fields in ClickUp may be replaced. Some increases in tracked time can return from ClickUp.
+                      </p>
                       {isClickupConnected ? (
                         <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
                           <div className="flex items-center justify-between px-3 py-2.5 border-b border-[var(--border-subtle)]">
@@ -624,9 +627,6 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         </div>
                       ) : (
                         <form onSubmit={handleConnectClickUp} className="space-y-3">
-                          <p className="text-xs text-[var(--text-secondary)]">
-                            Connect your ClickUp account to synchronize spaces, lists, tasks, deadlines, and tracked time.
-                          </p>
                           <div>
                             <label className="field-label" htmlFor="clickup-api-token-input">
                               Personal API Token

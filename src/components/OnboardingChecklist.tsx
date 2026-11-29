@@ -8,14 +8,13 @@ interface OnboardingChecklistProps {
 }
 
 const DISMISS_PREFIX = 'zenflow_onboarding_dismissed_v1_';
-const SYNCED_PREFIX = 'zenflow_onboarding_synced_v1_';
 
 export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   forceOpen,
   onCloseForceOpen,
 }) => {
   const { currentUser, isSuperadmin, canAssignTask, canCreatePipelineTask } = useAuth();
-  const { tasks, updateUserProfile } = useWorkspace();
+  const { updateUserProfile } = useWorkspace();
   const {
     isClickupConnected,
     clickupSpaces,
@@ -50,6 +49,8 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   const membersLoadedForUserRef = useRef<string | null>(null);
   const prevSelectedSpaceRef = useRef<string>(selectedClickupSpaceId);
   const isMountedRef = useRef(true);
+  const syncIdentityRef = useRef({ userId: '', connected: false });
+  const syncGenerationRef = useRef(0);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -59,16 +60,17 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   }, []);
 
   const userId = currentUser?.id || '';
+  syncIdentityRef.current = { userId, connected: isClickupConnected };
 
   useEffect(() => {
     if (!userId) return;
+    syncGenerationRef.current++;
     try {
       setDismissed(localStorage.getItem(`${DISMISS_PREFIX}${userId}`) === 'true');
-      setHasSynced(localStorage.getItem(`${SYNCED_PREFIX}${userId}`) === 'true');
     } catch {
       setDismissed(false);
-      setHasSynced(false);
     }
+    setHasSynced(false);
     setSpaceIdInput('');
     prevSelectedSpaceRef.current = '';
     setKeyError(null);
@@ -78,6 +80,13 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
     autoWebhookAttemptedRef.current = null;
     membersLoadedForUserRef.current = null;
   }, [userId]);
+
+  useEffect(() => {
+    if (!isClickupConnected) {
+      syncGenerationRef.current++;
+      setHasSynced(false);
+    }
+  }, [isClickupConnected]);
 
   useEffect(() => {
     if (selectedClickupSpaceId && selectedClickupSpaceId !== prevSelectedSpaceRef.current) {
@@ -98,7 +107,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   const webhookStatusLoaded = clickupWebhookStatus !== null;
   const webhookRegistered = Boolean(clickupWebhookStatus?.registered);
   const step1Done = isClickupConnected;
-  const step2Done = step1Done && (hasSynced || webhookRegistered || tasks.some(t => Boolean(t?.clickupTaskId)));
+  const step2Done = step1Done && hasSynced;
   const step3Done = webhookRegistered;
   const totalSteps = isSuperadmin ? 3 : 2;
   const allComplete = step1Done && step2Done && (!isSuperadmin || step3Done);
@@ -185,6 +194,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   };
 
   const handleSyncSpace = async () => {
+    const generation = syncGenerationRef.current;
     setSyncingTasks(true);
     setSyncNotice(null);
     try {
@@ -199,18 +209,21 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         const chosenSpace = clickupSpaces.find(s => s.id === chosenId);
         await setSelectedClickupSpaceId(chosenId, chosenSpace?.name);
       }
+      if (syncGenerationRef.current !== generation || syncIdentityRef.current.userId !== currentUser.id || !syncIdentityRef.current.connected) return;
       const result = await syncUserTasksWithClickUp(currentUser.id);
+      if (syncGenerationRef.current !== generation || syncIdentityRef.current.userId !== currentUser.id || !syncIdentityRef.current.connected) return;
       if (result.success) {
-        try {
-          localStorage.setItem(`${SYNCED_PREFIX}${currentUser.id}`, 'true');
-        } catch {}
         setHasSynced(true);
         setSyncNotice(result.message || `Synced ${result.syncedCount} task(s)`);
       } else {
+        setHasSynced(false);
         setSyncNotice(result.message || 'Sync did not finish');
       }
     } catch (err: any) {
-      setSyncNotice(err?.message || 'Failed to sync tasks');
+      if (syncGenerationRef.current === generation && syncIdentityRef.current.userId === currentUser.id && syncIdentityRef.current.connected) {
+        setHasSynced(false);
+        setSyncNotice(err?.message || 'Failed to sync tasks');
+      }
     } finally {
       setSyncingTasks(false);
     }
@@ -429,16 +442,19 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {!step1Done
                   ? 'Complete Step 1 first to load available spaces.'
-                  : matchedMember
-                  ? `Matched ClickUp profile: ${matchedMember.username || matchedMember.email}`
-                  : 'Select your default delivery space and send your zenFlow tasks to ClickUp.'}
+                  : 'Select a delivery space and send your assigned zenFlow tasks to ClickUp.'}
               </p>
+              {step1Done && <>
+                {matchedMember && <p className="text-xs text-[var(--text-secondary)] mt-0.5">Matched ClickUp profile: {matchedMember.username || matchedMember.email}</p>}
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">zenFlow controls task titles, status, estimates and set deadlines; ClickUp changes to these fields may be replaced. Some increases in tracked time can return from ClickUp.</p>
+                {!hasSynced && <p className="text-xs text-[var(--text-secondary)] mt-0.5">No successful task sync recorded in this session.</p>}
+              </>}
               <p role="status" className="text-xs text-[var(--text-secondary)] mt-1">{syncNotice}</p>
             </div>
           </div>
 
           {step1Done && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               {clickupSpaces.length > 0 && (
                 <div className="relative">
                   <select
@@ -497,8 +513,8 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               </div>
               <p role="status" className="text-xs text-[var(--text-secondary)] mt-0.5">
                 {clickupWebhookStatus?.registered
-                  ? 'Real-time updates active for workspace changes.'
-                  : webhookNotice || 'Runs automatically once a key is connected and workspace webhook is unset.'}
+                  ? 'Webhook active for supported ClickUp changes; zenFlow remains authoritative for task fields.'
+                  : webhookNotice || 'Runs automatically after task sync if the workspace webhook is unset.'}
               </p>
             </div>
           </div>

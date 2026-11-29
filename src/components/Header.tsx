@@ -107,7 +107,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
   return (
     <header className="app-header sticky top-0 z-30 w-full border-b border-[var(--border)] bg-[var(--surface)]/92 backdrop-blur-md transition-colors">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
-        <div className="flex h-[54px] items-center justify-between gap-1 sm:gap-4">
+        <div className="flex min-h-[54px] flex-wrap items-center justify-between gap-1 py-1 sm:gap-4">
           {/* Preserved Logo & Brand: zenFlow */}
           <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             <div
@@ -176,7 +176,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
           </nav>
 
           {/* Right Actions: Realtime status, Theme toggle, User Profile */}
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
             {/* Database & Sync Status Button */}
             <button
               id="connection-status-button"
@@ -491,7 +491,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
 
         {/* Mobile Sub-header Bottom-Ruled Tabs (All, Content, Design) */}
         <div className="mobile-team-navigation flex xl:hidden items-stretch border-t border-[var(--border-subtle)] overflow-x-auto no-scrollbar">
-          <div className="flex items-stretch gap-5 w-full">
+          <div className="flex min-w-0 flex-wrap items-stretch gap-x-5 w-full">
             {roleTabs.map(tab => {
               const isActive = activeRoleTab === tab.key;
               return (

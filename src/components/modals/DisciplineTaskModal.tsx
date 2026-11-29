@@ -521,7 +521,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
           onClick={e => e.stopPropagation()}
-          className="relative w-full max-w-2xl max-h-[92vh] my-auto flex flex-col overflow-hidden"
+          className="relative w-full max-w-2xl max-h-[92vh] my-auto flex flex-col overflow-y-auto"
         >
           {/* Header */}
           <div className="dialog-header">
@@ -554,7 +554,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Requirement Type
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <button
                   type="button"
                   aria-pressed={needsContent}
@@ -612,7 +612,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
               const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
               tabs[next].focus();
               tabs[next].click();
-            }} className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-muted)] px-5">
+            }} className="flex flex-wrap items-center gap-1 border-b border-[var(--border)] bg-[var(--surface-muted)] px-2">
               <button
                 type="button"
                 role="tab"
@@ -650,7 +650,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
           </div>
 
           {/* Scrollable Form Body */}
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-[12rem]">
             <div ref={formBodyRef} onScroll={updateScrollCue} className="flex-1 overflow-y-auto">
               <div ref={formContentRef} id="brief-tabpanel" role="tabpanel" aria-labelledby={`brief-tab-${activeTab}`} className="p-5 space-y-5">
               {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved brief" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}

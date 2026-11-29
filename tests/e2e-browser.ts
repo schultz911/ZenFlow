@@ -137,7 +137,7 @@ try {
     await checklist.waitFor({ state: 'visible' });
     await checklist.getByText('3/3 complete').waitFor({ state: 'visible' });
     await checklist.getByText('Sent 2 task(s) to ClickUp.').waitFor({ state: 'visible' });
-    await checklist.getByText('Real-time updates active for workspace changes.').waitFor({ state: 'visible' });
+    await checklist.getByText('Webhook active for supported ClickUp changes; zenFlow remains authoritative for task fields.').waitFor({ state: 'visible' });
     await checklist.getByRole('button', { name: 'Sync Again' }).waitFor({ state: 'visible' });
     await checklist.getByRole('button', { name: 'Close' }).waitFor({ state: 'visible' });
 
@@ -147,10 +147,8 @@ try {
 
     const storage = await page.evaluate(() => ({
       dismissed: localStorage.getItem('zenflow_onboarding_dismissed_v1_cd-1'),
-      synced: localStorage.getItem('zenflow_onboarding_synced_v1_cd-1'),
     }));
     assert.equal(storage.dismissed, 'true');
-    assert.equal(storage.synced, 'true');
 
     await page.reload({ waitUntil: 'networkidle' });
     assert.equal(await checklist.count(), 0, 'Dismissed checklist should remain closed across reload');
@@ -510,7 +508,7 @@ try {
     await workloadDialog.waitFor({ state: 'detached' });
 
     // Sort overloaded first -> clicking manual reorder exits pressure sort immediately (P2-4)
-    const sortBtn = overview.getByRole('button', { name: /at least 12 points/i });
+    const sortBtn = overview.getByRole('button', { name: /at 12 points or more/i });
     await sortBtn.click();
     assert.equal(await sortBtn.getAttribute('aria-pressed'), 'true');
     await page.locator('#swimlane-u-content button[aria-label="Move Ava Writer down"]').click();
@@ -1088,6 +1086,7 @@ try {
   await import('./ui-draft-regression.mjs');
   await import('./ui-polish-regression.mjs');
   await import('./ui-audit-regression.mjs');
+  await import('./ui-audit-followup.mjs');
   assert.deepEqual(pageErrors, [], `Uncaught page errors:\n${pageErrors.join('\n')}`);
   assert.deepEqual(consoleErrors, [], `Console errors:\n${consoleErrors.join('\n')}`);
 } finally {

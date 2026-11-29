@@ -632,7 +632,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
             <button
               ref={snoozeTriggerRef}
               type="button"
-              aria-label={`Reschedule deadline for ${task.title}, ${pillInfo.label}`}
+              aria-label={`${formatDateOnly(task.dueDate)} — Reschedule deadline for ${task.title}, ${pillInfo.label}`}
               aria-expanded={showSnoozeFlyout}
               onClick={e => {
                 e.stopPropagation();

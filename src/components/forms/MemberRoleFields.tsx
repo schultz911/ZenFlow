@@ -100,7 +100,7 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
     <>
       {/* Administrator Privileges Toggle */}
       <div
-        className={`rounded-[7px] border px-3 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+        className={`rounded-[7px] border px-[12px] py-2.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
           !canAssignAdmin
             ? 'opacity-50 bg-[var(--surface-subtle)] border-[var(--border)]'
             : isAdministrator
@@ -113,8 +113,8 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
             : 'Administrator privileges are restricted to Superadmins and other Administrators'
         }
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] ${
+        <div className="flex items-start gap-2.5 min-w-0 max-w-full">
+          <div className={`hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] ${
             isAdministrator
               ? 'bg-[#1d4ed8]/15 text-[var(--accent-ink)]'
               : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
@@ -123,7 +123,7 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span id={`${idPrefix}-admin-label`} className="text-xs font-semibold text-[var(--text-primary)]">Administrator Privileges</span>
+              <span id={`${idPrefix}-admin-label`} className="text-xs font-semibold text-[var(--text-primary)] wrap-anywhere">Administrator Privileges</span>
               {!canAssignAdmin && <Lock className="w-3 h-3 text-[var(--text-muted)]" />}
             </div>
             <p id={`${idPrefix}-admin-description`} className="text-[11px] text-[var(--text-secondary)]">
