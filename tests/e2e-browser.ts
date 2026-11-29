@@ -795,11 +795,21 @@ try {
     const results = analytics.getByRole('region', { name: 'Analytics results' });
     const fade = analytics.locator('[data-analytics-scroll-fade]');
     await fade.waitFor();
+    const armScrollEnd = () => results.evaluate(el => {
+      (el as HTMLElement & { __scrollEnd?: Promise<void> }).__scrollEnd = new Promise<void>(resolve => {
+        el.addEventListener('scrollend', () => resolve(), { once: true });
+      });
+    });
+    const waitScrollEnd = () => results.evaluate(el => (el as HTMLElement & { __scrollEnd?: Promise<void> }).__scrollEnd);
+    await armScrollEnd();
     await results.press('End');
+    await waitScrollEnd();
     await fade.waitFor({ state: 'hidden' });
     assert.ok(await results.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop <= 1));
     assert.ok(await analytics.getByRole('button', { name: 'Close', exact: true }).evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+    await armScrollEnd();
     await results.press('Home');
+    await waitScrollEnd();
     await fade.waitFor();
     await analytics.getByText(/Underutilized Employees/).click();
     await analytics.getByRole('button', { name: 'Mia Designer', exact: true }).press('Enter');
