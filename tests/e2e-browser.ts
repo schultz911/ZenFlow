@@ -1040,7 +1040,11 @@ try {
     await page.keyboard.press('Tab');
     assert.equal(await memberDiscard.getByRole('button', { name: 'Keep Editing' }).evaluate(el => el === document.activeElement), true, 'Confirmation must contain keyboard focus');
     await page.keyboard.press('Escape');
-    assert.equal(await memberDiscard.isVisible(), true, 'A second Escape must not discard the member draft');
+    await memberDiscard.waitFor({ state: 'detached' });
+    assert.equal(await member.isVisible(), true, 'A second Escape must not discard the member draft');
+    assert.equal(await member.getByRole('button', { name: /Design/ }).getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('Escape');
+    await memberDiscard.waitFor();
     await memberDiscard.getByRole('button', { name: 'Discard', exact: true }).click();
     await member.waitFor({ state: 'detached' });
     await page.locator('#member-actions-btn-u-content').click();

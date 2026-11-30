@@ -26,8 +26,7 @@ try {
   const discard = brief.getByRole('alertdialog', { name: 'Discard unsaved brief' });
   await discard.waitFor();
   await page.keyboard.press('Escape');
-  assert.equal(await discard.isVisible(), true);
-  await discard.getByRole('button', { name: 'Keep Editing' }).click();
+  await discard.waitFor({ state: 'detached' });
   assert.equal(await brief.getByLabel(/^Cluster/).inputValue(), 'cd-2');
   await brief.getByRole('tab', { name: /Discipline Specs/ }).click();
   await page.keyboard.press('Escape');
