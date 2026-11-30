@@ -5,7 +5,7 @@ import { useAuth, useWorkspace } from '../context/DashboardContext';
 import { ClientRejectedError } from '../lib/api';
 import { Task, User, RoleFilter } from '../types';
 import { formatDateOnly, getCognitiveLoadLabel, getDaysRemaining, getTaskAssigneeIds, getTaskBillableMs, formatBillableHours } from '../utils/workload';
-import { handleRovingMenuKeyDown, useAnchoredPopover } from '../hooks/useAnchoredPopover';
+import { useAnchoredPopover, usePortaledMenuKeyboard } from '../hooks/useAnchoredPopover';
 import {
   Inbox,
   Plus,
@@ -152,6 +152,8 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
   const { tasks: workspaceTasks, updateTask } = useWorkspace();
 
   const [filterMode, setFilterMode] = useState<'all' | 'unassigned' | 'assigned'>('all');
+  const desktopAllFilterRef = useRef<HTMLButtonElement>(null);
+  const compactAllFilterRef = useRef<HTMLButtonElement>(null);
   const scrollRowRef = useRef<HTMLDivElement>(null);
   const collapseButtonRef = useRef<HTMLButtonElement>(null);
   const assignmentOrigin = useRef<{ taskId: string; neighbors: string[]; scrollLeft: number; trigger: Element | null } | null>(null);
@@ -176,25 +178,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
     dismissOnOutOfView: true,
   });
 
-  useEffect(() => {
-    if (!mobileMenuTask) return;
-    const focusTimer = window.setTimeout(() => {
-      const firstItem = mobileMenuPopRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])');
-      firstItem?.focus({ preventScroll: true });
-    }, 0);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Tab') {
-        setMobileMenuTask(null);
-        return;
-      }
-      handleRovingMenuKeyDown(e, mobileMenuPopRef.current);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [mobileMenuTask]);
+  usePortaledMenuKeyboard(canManagePipeline ? mobileMenuTask?.id ?? null : null, mobileMenuTriggerRef, mobileMenuPopRef, closeMobileMenu);
 
   const userMap = useMemo(() => {
     const map = new Map<string, User>();
@@ -382,6 +366,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
   return (
     <section
       id="workspace-pipeline"
+      data-dialog-focus-fallback
       tabIndex={-1}
       aria-label={pipelineHeading}
       onDragOver={handleDragOver}
@@ -423,8 +408,9 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
         {/* Create Brief, Inline md+ Filter Tabs & Collapse Toggle */}
         <div className="flex items-center gap-2 shrink-0">
           {!isCollapsed && (
-            <div role="group" aria-label="Filter Pipeline briefs" className="hidden md:flex items-center rounded-[7px] bg-[var(--surface-subtle)] ring-1 ring-inset ring-[var(--border)] text-[11px] font-semibold">
+            <div role="group" aria-label="Filter Pipeline briefs" className="pipeline-filters hidden md:flex items-center rounded-[7px] bg-[var(--surface-subtle)] ring-1 ring-inset ring-[var(--border)] text-[11px] font-semibold">
               <button
+                ref={desktopAllFilterRef}
                 type="button"
                 aria-pressed={filterMode === 'all'}
                 title="Show all deliverables in pipeline"
@@ -520,8 +506,9 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
       {!isCollapsed && (
         <div id="team-pipeline-body" className="bg-[var(--surface)]">
           <div className="md:hidden px-3 sm:px-5 pt-2.5 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center rounded-[7px] bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)] text-[11px] font-semibold">
+            <div role="group" aria-label="Filter Pipeline briefs" className="pipeline-filters flex items-center rounded-[7px] bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)] text-[11px] font-semibold">
               <button
+                ref={compactAllFilterRef}
                 type="button"
                 aria-pressed={filterMode === 'all'}
                 title="Show all deliverables in pipeline"
@@ -580,7 +567,13 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
               {(globalSearch.trim() || filterMode !== 'all') && (
                 <div className="mt-2 flex flex-wrap justify-center gap-2">
                   {globalSearch.trim() && <button type="button" onClick={onClearSearch} className="button-secondary mobile-tap-control">Clear search</button>}
-                  {filterMode !== 'all' && <button type="button" onClick={() => setFilterMode('all')} className="button-secondary mobile-tap-control">Clear Pipeline filter</button>}
+                  {filterMode !== 'all' && (
+                    <button type="button" onClick={() => {
+                      setFilterMode('all');
+                      const desktopFilter = desktopAllFilterRef.current;
+                      (desktopFilter?.getClientRects().length ? desktopFilter : compactAllFilterRef.current)?.focus();
+                    }} className="button-secondary mobile-tap-control">Clear Pipeline filter</button>
+                  )}
                 </div>
               )}
               {canCreatePipelineTask && !globalSearch.trim() && filterMode === 'all' && (
@@ -869,6 +862,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
             role="menuitem"
             onClick={() => {
               const target = mobileMenuTask;
+              mobileMenuTriggerRef.current?.focus({ preventScroll: true });
               setMobileMenuTask(null);
               onEditTask(target);
             }}
@@ -882,6 +876,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
             role="menuitem"
             onClick={() => {
               const target = mobileMenuTask;
+              mobileMenuTriggerRef.current?.focus({ preventScroll: true });
               setMobileMenuTask(null);
               onDeleteTask(target);
             }}

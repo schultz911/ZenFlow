@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flag } from 'lucide-react';
+import { Check, Flag } from 'lucide-react';
 
 export type TaskPriority = 'low' | 'medium' | 'high';
 
@@ -13,7 +13,7 @@ interface PrioritySelectorProps {
 
 const PRIORITIES: readonly TaskPriority[] = ['low', 'medium', 'high'];
 
-/** Shared priority selector using Flag icons so colored dots remain reserved for cognitive load. */
+/** Shared priority selector with a persistent checkmark on the selected level. */
 export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
   value,
   onChange,
@@ -49,7 +49,9 @@ export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
                   : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Flag aria-hidden="true" className={`h-3 w-3 shrink-0 ${flagClass}`} />
+              {isSelected
+                ? <Check aria-hidden="true" className="h-3 w-3 shrink-0 text-[var(--accent-ink)]" />
+                : <Flag aria-hidden="true" className={`h-3 w-3 shrink-0 ${flagClass}`} />}
               <span>{p}</span>
             </button>
           );

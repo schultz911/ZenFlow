@@ -63,7 +63,7 @@ export const SuperadminPurgeModal: React.FC<SuperadminPurgeModalProps> = ({ isOp
             busy={isPurging}
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
-            className="w-full max-w-md overflow-hidden"
+            className="flex w-full max-w-md flex-col overflow-hidden"
           >
             <div className="dialog-header">
               <h2 id="purge-title" className="text-sm font-bold tracking-tight text-[var(--text-primary)]">Purge Database</h2>
@@ -71,7 +71,7 @@ export const SuperadminPurgeModal: React.FC<SuperadminPurgeModalProps> = ({ isOp
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-5">
+            <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
               {result ? (
                 <div role="status" className="space-y-4">
                   <p id="purge-description" className="callout callout-success font-medium">Database purged successfully.</p>

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Task, TaskStatus, Role } from '../types';
-import { handleRovingMenuKeyDown, useAnchoredPopover } from '../hooks/useAnchoredPopover';
+import { useAnchoredPopover, usePortaledMenuKeyboard } from '../hooks/useAnchoredPopover';
 import { getDuePillInfo, formatDateOnly, formatCompletedDate, getCognitiveLoadLabel, getTaskBillableMs, formatBillableHours, formatBillableDetailed, getLocalOffsetDateKey, getTaskAssigneeCount, formatTaskStatus } from '../utils/workload';
 import { isValidHttpUrl } from '../utils/taskMetadata';
 import {
@@ -127,25 +127,9 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
   });
 
   useEffect(() => {
-    if (!cardMenu) return;
-    updateCardMenuPosition();
-    const focusTimer = window.setTimeout(() => {
-      const firstItem = mobileCardMenuPopRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])');
-      firstItem?.focus({ preventScroll: true });
-    }, 0);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Tab') {
-        setCardMenu(null);
-        return;
-      }
-      handleRovingMenuKeyDown(e, mobileCardMenuPopRef.current);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKey);
-    };
+    if (cardMenu) updateCardMenuPosition();
   }, [cardMenu, updateCardMenuPosition]);
+  usePortaledMenuKeyboard(cardMenu, mobileCardMenuBtnRef, mobileCardMenuPopRef, closeMobileCardMenu);
 
   // Live timer for in_progress billable hours
   const [now, setNow] = useState(() => Date.now());
@@ -495,6 +479,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                       type="button"
                       role="menuitem"
                       onClick={() => {
+                        mobileCardMenuBtnRef.current?.focus({ preventScroll: true });
                         setCardMenu(null);
                         onEdit(task);
                       }}
@@ -526,6 +511,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                         type="button"
                         role="menuitem"
                         onClick={() => {
+                          mobileCardMenuBtnRef.current?.focus({ preventScroll: true });
                           setCardMenu(null);
                           onDuplicateToBoard(task);
                         }}
@@ -539,6 +525,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                       type="button"
                       role="menuitem"
                       onClick={() => {
+                        mobileCardMenuBtnRef.current?.focus({ preventScroll: true });
                         setCardMenu(null);
                         onDelete(task.id);
                       }}

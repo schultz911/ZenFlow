@@ -147,7 +147,7 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
                   <input
                     id="content-doc-url-input"
                     type="url"
-                    disabled={busy}
+                    readOnly={busy}
                     value={url}
                     onChange={e => {
                       setUrl(e.target.value);
@@ -171,7 +171,7 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
                 <button type="button" onClick={requestClose} disabled={busy} className="button-secondary">
                   Cancel
                 </button>
-                <button type="submit" disabled={busy} className="button-emerald">
+                <button type="submit" aria-disabled={busy} className="button-emerald">
                   <Send className="h-3.5 w-3.5" />
                   <span>Save Link &amp; Mark Sent</span>
                 </button>

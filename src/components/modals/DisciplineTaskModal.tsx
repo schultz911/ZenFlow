@@ -76,6 +76,9 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
   const [clickupActionError, setClickupActionError] = useState<string | null>(null);
   const [hierarchyError, setHierarchyError] = useState(false);
   const [typesError, setTypesError] = useState(false);
+  const clickupDestinationToggle = useRef<HTMLButtonElement>(null);
+  const clickupSpaceSelect = useRef<HTMLSelectElement>(null);
+  const clickupListSelect = useRef<HTMLSelectElement>(null);
   const [hierarchyRetry, setHierarchyRetry] = useState(0);
   const [typesRetry, setTypesRetry] = useState(0);
 
@@ -803,6 +806,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
               <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] overflow-hidden">
                 <button
                   type="button"
+                  ref={clickupDestinationToggle}
                   onClick={() => setShowClickupDestination(prev => !prev)}
                   aria-expanded={showClickupDestination}
                   className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
@@ -839,8 +843,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                         {clickupActionError}
                       </div>
                     )}
-                    {hierarchyError && <div role="alert" className="callout callout-danger text-xs">Could not load ClickUp folders and lists. <button type="button" className="underline font-semibold" onClick={() => { setClickupActionError(null); setHierarchyRetry(value => value + 1); }}>Retry</button></div>}
-                    {typesError && <div role="alert" className="callout callout-danger text-xs">Could not load ClickUp task types. <button type="button" className="underline font-semibold" onClick={() => setTypesRetry(value => value + 1)}>Retry</button></div>}
+                    {hierarchyError && <div role="alert" className="callout callout-danger text-xs">Could not load ClickUp folders and lists. <button type="button" className="underline font-semibold" onClick={() => { (clickupSpaceSelect.current ?? clickupDestinationToggle.current)?.focus(); setClickupActionError(null); setHierarchyRetry(value => value + 1); }}>Retry</button></div>}
+                    {typesError && <div role="alert" className="callout callout-danger text-xs">Could not load ClickUp task types. <button type="button" className="underline font-semibold" onClick={() => { (clickupListSelect.current ?? clickupDestinationToggle.current)?.focus(); setTypesRetry(value => value + 1); }}>Retry</button></div>}
 
                     {isClickupConnected && (
                       <div className="space-y-3">
@@ -899,6 +903,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                             <div className="relative">
                               <select
                                 id="disciplinetaskmodal-clickup-space"
+                                ref={clickupSpaceSelect}
                                 value={selectedSpaceId}
                                 onChange={e => handleSpaceChange(e.target.value)}
                                 className="field-control pr-8 cursor-pointer"
@@ -997,6 +1002,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                                 <div className="relative">
                                   <select
                                     id="disciplinetaskmodal-clickup-list"
+                                    ref={clickupListSelect}
                                     value={selectedListId}
                                     onChange={e => handleListChange(e.target.value)}
                                     disabled={isLoadingLists || hierarchyError}

@@ -80,6 +80,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const workspace = useWorkspace();
   const { fetchAnalyticsSnapshot } = workspace;
   const { date: today } = getAnalyticsClock();
+  const todayButton = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
@@ -611,6 +612,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
               <div className="segmented-track">
                 <button
                   type="button"
+                  ref={todayButton}
                   aria-pressed={timeframe === 'today'}
                   onClick={() => setTimeframe('today')}
                   className={`segmented-item cursor-pointer ${timeframe === 'today' ? 'segmented-item-active' : ''}`}
@@ -778,6 +780,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   onClick={() => {
                     setTimeframe('today');
                     setIsRangeMode(false);
+                    todayButton.current?.focus();
                   }}
                   className="button-secondary"
                 >

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Briefcase, ChevronDown, Crown, FileText, Lock, Palette, Shield, Users } from 'lucide-react';
+import { Briefcase, Check, ChevronDown, Crown, FileText, Lock, Palette, Shield, Users } from 'lucide-react';
 import type { Role, User } from '../../types';
 
 export interface MemberRoleFieldsProps {
@@ -174,7 +174,9 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
                   : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <div className="rounded-[5px] p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0">{opt.icon}</div>
+              <div className="rounded-[5px] p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0">
+                {role === opt.id ? <Check aria-hidden="true" className="h-4 w-4 text-[var(--accent-ink)]" /> : opt.icon}
+              </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[var(--text-primary)] truncate">{opt.label}</p>
                 <p className="text-[11px] text-[var(--text-secondary)] truncate">{opt.desc}</p>

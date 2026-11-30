@@ -1,9 +1,9 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { Task, User } from '../types';
 import { formatBillableHours, formatDateOnly, getTaskBillableMs } from '../utils/workload';
-import { handleRovingMenuKeyDown, useAnchoredPopover } from '../hooks/useAnchoredPopover';
+import { useAnchoredPopover, usePortaledMenuKeyboard } from '../hooks/useAnchoredPopover';
 import {
   Plus,
   Repeat,
@@ -52,18 +52,12 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
     isOpen: Boolean(menuTask), triggerRef: menuTriggerRef, popoverRef: menuRef,
     onClose: closeMenu, align: 'right', gap: 4, dismissOnOutOfView: true,
   });
-  useEffect(() => {
-    if (!menuTask) return;
-    const timer = window.setTimeout(() => menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus(), 0);
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') setMenuTask(null);
-      else handleRovingMenuKeyDown(event, menuRef.current);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => { window.clearTimeout(timer); window.removeEventListener('keydown', onKey); };
-  }, [menuTask]);
+  usePortaledMenuKeyboard(menuTask?.id ?? null, menuTriggerRef, menuRef, closeMenu);
+
   const [newTitle, setNewTitle] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const errorId = useId();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const quickAddCardRef = useRef<HTMLDivElement>(null);
@@ -77,7 +71,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
 
   // Click outside to dismiss quick add in retainer
   useEffect(() => {
-    if (!isAdding) return;
+    if (!isAdding || isSubmitting) return;
 
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
@@ -89,6 +83,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
       }
       setIsAdding(false);
       setNewTitle('');
+      setSaveError(false);
     };
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -97,16 +92,27 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
     };
-  }, [isAdding]);
+  }, [isAdding, isSubmitting]);
 
   const handleCommitAdd = async () => {
     const trimmed = newTitle.trim();
     if (!trimmed || isSubmitting) return;
     setIsSubmitting(true);
+    setSaveError(false);
+    const canRestoreFormFocus = () => {
+      const active = document.activeElement;
+      const form = quickAddCardRef.current;
+      return active === document.body || form?.contains(active) ||
+        active === form?.closest('[data-dialog-focus-fallback]');
+    };
     try {
       await onQuickAdd(user.id, trimmed);
       setNewTitle('');
+      if (canRestoreFormFocus()) toggleBtnRef.current?.focus({ preventScroll: true });
       setIsAdding(false);
+    } catch {
+      setSaveError(true);
+      if (canRestoreFormFocus()) inputRef.current?.focus({ preventScroll: true });
     } finally {
       setIsSubmitting(false);
     }
@@ -136,7 +142,10 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
             <button
               ref={toggleBtnRef}
               type="button"
+              aria-disabled={isSubmitting || undefined}
               onClick={() => {
+                if (isSubmitting) return;
+                setSaveError(false);
                 setIsAdding(prev => !prev);
                 setNewTitle('');
               }}
@@ -176,12 +185,17 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
             ref={inputRef}
             type="text"
             value={newTitle}
+            readOnly={isSubmitting}
+            aria-describedby={saveError ? errorId : undefined}
             onChange={e => setNewTitle(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 handleCommitAdd();
-              } else if (e.key === 'Escape') {
+              } else if (e.key === 'Escape' && !isSubmitting) {
+                setNewTitle('');
+                setSaveError(false);
+                toggleBtnRef.current?.focus({ preventScroll: true });
                 setIsAdding(false);
               }
             }}
@@ -189,6 +203,11 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
             className="w-full rounded-[5px] border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-600 dark:focus:border-emerald-400 focus:outline-none"
           />
 
+          {saveError && (
+            <p id={errorId} role="alert" className="callout callout-danger text-xs">
+              Could not add the task. Your title is still here. Try again.
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-[var(--text-muted)]">
               Create subtasks from this item to assign load, priority, hours &amp; deadlines
@@ -201,7 +220,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
                 onClick={handleCommitAdd}
                 className="mobile-tap-control sm:min-h-0 rounded-[5px] bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer disabled:opacity-40"
               >
-                Add Ongoing
+                {isSubmitting ? 'Adding…' : 'Add Ongoing'}
               </button>
             </div>
           </div>
@@ -279,10 +298,18 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
         <div ref={menuRef} role="menu" aria-label={`Actions for ${menuTask.title}`}
           style={menuPosition ? { top: menuPosition.top, left: menuPosition.left } : { top: 0, left: 0, visibility: 'hidden' }}
           className="menu-surface fixed z-50 w-44 rounded-[9px] border border-[var(--border)] p-1 text-[var(--text-primary)]">
-          <button type="button" role="menuitem" className="menu-item cursor-pointer" onClick={() => { const task = menuTask; closeMenu(); onEditTask(task); }}>
+          <button type="button" role="menuitem" className="menu-item cursor-pointer" onClick={() => {
+            menuTriggerRef.current?.focus({ preventScroll: true });
+            closeMenu();
+            onEditTask(menuTask);
+          }}>
             <Edit2 className="h-3.5 w-3.5" /> Edit Details
           </button>
-          <button type="button" role="menuitem" className="menu-item cursor-pointer text-red-600 dark:text-red-400" onClick={() => { const task = menuTask; closeMenu(); onDeleteTask(task.id); }}>
+          <button type="button" role="menuitem" className="menu-item cursor-pointer text-red-600 dark:text-red-400" onClick={() => {
+            menuTriggerRef.current?.focus({ preventScroll: true });
+            closeMenu();
+            onDeleteTask(menuTask.id);
+          }}>
             <Trash2 className="h-3.5 w-3.5" /> Delete Task
           </button>
         </div>, document.body

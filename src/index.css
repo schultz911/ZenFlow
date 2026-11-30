@@ -346,7 +346,7 @@
   .button-danger-outline { background: transparent; border-color: var(--danger-border); color: var(--danger-ink); }
   .button-danger-outline:hover { background: var(--danger-soft); }
   .button-secondary:disabled, .button-danger-outline:disabled { opacity: .6; }
-  :is(.button-primary, .button-danger, .button-emerald):disabled {
+  :is(.button-primary, .button-danger, .button-emerald):is(:disabled, [aria-disabled="true"]) {
     background: var(--surface-subtle);
     border-color: var(--border);
     color: var(--text-secondary);
@@ -625,8 +625,32 @@
     text-decoration: underline 2px;
   }
 
-  .search-team-filter[aria-pressed="true"] {
+  .search-team-filter[aria-pressed="true"],
+  .segmented-item[aria-pressed="true"],
+  .segmented-item[aria-selected="true"],
+  .pipeline-filters button[aria-pressed="true"] {
     text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  .metric-track,
+  .metric-fill,
+  .metric-reference {
+    forced-color-adjust: none;
+  }
+
+  .metric-track {
+    background: Canvas;
+    outline: 1px solid CanvasText;
+  }
+
+  .metric-track .metric-fill {
+    background: CanvasText;
+  }
+
+  .metric-track .metric-reference {
+    background: CanvasText;
+    outline: 1px solid Canvas;
   }
 
   [role='listbox'] [role='option'][data-active] {

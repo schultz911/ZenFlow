@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { User, Task, TaskStatus, DragTaskInfo, CognitiveLoad } from '../types';
-import { handleRovingMenuKeyDown, useAnchoredPopover } from '../hooks/useAnchoredPopover';
+import { useAnchoredPopover, usePortaledMenuKeyboard } from '../hooks/useAnchoredPopover';
 import {
   calculateUserWorkload,
   compareTasksByDeadline,
@@ -373,25 +373,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
     }
   }, [quickAddTitle, quickAddDueDate, isSubmittingQuickAdd, onQuickAddTask, user.id, quickAddLoad]);
 
-  useEffect(() => {
-    if (!memberMenuOpen) return;
-    const focusTimer = window.setTimeout(() => {
-      const firstItem = memberMenuPopRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])');
-      firstItem?.focus();
-    }, 0);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Tab') {
-        setMemberMenuOpen(false);
-        return;
-      }
-      handleRovingMenuKeyDown(e, memberMenuPopRef.current);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [memberMenuOpen]);
+  usePortaledMenuKeyboard(memberMenuOpen, memberMenuBtnRef, memberMenuPopRef, closeMemberMenu);
 
   const handleTaskDragStart = useCallback(
     (draggedTask: Task) => {
@@ -774,6 +756,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
     <motion.div
       id={`swimlane-${user.id}`}
       data-quick-add-workspace
+      data-dialog-focus-fallback
       tabIndex={-1}
       aria-label={`${user.name} workspace`}
       layout="position"
@@ -1044,6 +1027,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                     role="menuitem"
                     disabled={!canMoveUp}
                     onClick={() => {
+                      memberMenuBtnRef.current?.focus({ preventScroll: true });
                       setMemberMenuOpen(false);
                       onMoveUserUp?.(user.id);
                     }}
@@ -1057,6 +1041,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                     role="menuitem"
                     disabled={!canMoveDown}
                     onClick={() => {
+                      memberMenuBtnRef.current?.focus({ preventScroll: true });
                       setMemberMenuOpen(false);
                       onMoveUserDown?.(user.id);
                     }}
@@ -1072,6 +1057,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    memberMenuBtnRef.current?.focus({ preventScroll: true });
                     setMemberMenuOpen(false);
                     setShowEmptyOngoing(prev => !prev);
                   }}
@@ -1087,6 +1073,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    memberMenuBtnRef.current?.focus({ preventScroll: true });
                     setMemberMenuOpen(false);
                     setShowArchived(prev => !prev);
                   }}
@@ -1106,6 +1093,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   type="button"
                   role="menuitem"
                   onClick={() => {
+                    memberMenuBtnRef.current?.focus({ preventScroll: true });
                     setMemberMenuOpen(false);
                     onEditUser(user);
                   }}
@@ -1124,6 +1112,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                     type="button"
                     role="menuitem"
                     onClick={() => {
+                      memberMenuBtnRef.current?.focus({ preventScroll: true });
                       setMemberMenuOpen(false);
                       onDeleteUser(user);
                     }}

@@ -109,7 +109,12 @@ export function DialogPanel({ children, className = '', onClose, busy = false, r
         : activeAtEffect && !panel.contains(activeAtEffect)
           ? activeAtEffect
           : null;
-    const previousFocus = capturedOpener;
+    const focusTargets = capturedOpener ? [capturedOpener] : [];
+    let fallback = capturedOpener?.closest<HTMLElement>('[data-dialog-focus-fallback]');
+    while (fallback) {
+      focusTargets.push(fallback);
+      fallback = fallback.parentElement?.closest<HTMLElement>('[data-dialog-focus-fallback]');
+    }
     if (panels.length === 0) {
       lockedScrollX = window.scrollX;
       lockedScrollY = window.scrollY;
@@ -168,8 +173,11 @@ export function DialogPanel({ children, className = '', onClose, busy = false, r
         window.removeEventListener('touchmove', preventBackgroundTouchMove);
         window.removeEventListener('scroll', holdWindowScroll);
       }
-      if (wasTopmost && previousFocus?.isConnected && !previousFocus.closest('[inert]')) {
-        previousFocus.focus({ preventScroll: true });
+      if (wasTopmost) {
+        const target = focusTargets.find(element =>
+          element.isConnected && !element.closest('[inert]') && !element.matches(':disabled') &&
+          element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible');
+        target?.focus({ preventScroll: target === capturedOpener });
       }
     };
   }, []);

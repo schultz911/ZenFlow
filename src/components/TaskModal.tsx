@@ -1294,7 +1294,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                       <CornerDownRight className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                       <span className="tabular-nums">Delegated Subtasks ({delegatedSubtasks.length})</span>
                     </div>
-                    <div className="max-h-36 overflow-y-auto rounded-[7px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-subtle)]">
+                    <div role="region" aria-label="Delegated subtasks" tabIndex={0} className="max-h-36 overflow-y-auto rounded-[7px] border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-subtle)]">
                       {delegatedSubtasks.map(st => {
                         const assignee = users.find(u => u.id === st.userId);
                         return (
@@ -1364,7 +1364,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                         </p>
                       </div>
                     ) : (
-                      <div className="max-h-56 overflow-y-auto rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] divide-y divide-[var(--border-subtle)] text-xs">
+                      <div role="region" aria-label="Activity history" tabIndex={0} className="max-h-56 overflow-y-auto rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] divide-y divide-[var(--border-subtle)] text-xs">
                         {activities.map((act, actIdx) => {
                           if (!act) return null;
                           let IconComponent = Clock;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Brain } from 'lucide-react';
+import { Brain, Check } from 'lucide-react';
 import { CognitiveLoad, Role } from '../../types';
 import { COGNITIVE_LOAD_WEIGHTS, getCognitiveLoadLabel } from '../../utils/workload';
 
@@ -64,16 +64,17 @@ export const CognitiveLoadSelector: React.FC<CognitiveLoadSelectorProps> = ({
                 onChange={() => onChange(level)}
               />
               <span className="inline-flex items-center gap-1.5 text-xs capitalize font-semibold">
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                    level === 'high'
-                      ? 'bg-[var(--danger-indicator)]'
-                      : level === 'medium'
-                        ? 'bg-[var(--warning-indicator)]'
-                        : 'bg-[var(--success-indicator)]'
-                  }`}
-                />
+                <span aria-hidden="true" className="inline-flex h-3 w-3 shrink-0 items-center justify-center">
+                  {isSelected ? <Check className="h-3 w-3 text-[var(--accent-ink)]" /> : (
+                    <span className={`h-1.5 w-1.5 rounded-full ${
+                      level === 'high'
+                        ? 'bg-[var(--danger-indicator)]'
+                        : level === 'medium'
+                          ? 'bg-[var(--warning-indicator)]'
+                          : 'bg-[var(--success-indicator)]'
+                    }`} />
+                  )}
+                </span>
                 <span>{level}</span>
                 <span className="text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
                   {weight}x

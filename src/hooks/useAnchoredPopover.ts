@@ -148,3 +148,38 @@ export function handleRovingMenuKeyDown(
   items[nextIndex]?.focus();
   return true;
 }
+
+/** Keep keyboard navigation in the trigger's part of the document for portaled menus. */
+export function usePortaledMenuKeyboard(
+  openMenu: boolean | string | null,
+  triggerRef: RefObject<HTMLElement | null>,
+  menuRef: RefObject<HTMLElement | null>,
+  onClose: () => void,
+) {
+  useEffect(() => {
+    if (!openMenu) return;
+    const focusTimer = window.setTimeout(() => {
+      const menu = menuRef.current;
+      if (menu) getRovingMenuItems(menu)[0]?.focus({ preventScroll: true });
+    }, 0);
+    const onKeyDown = (event: KeyboardEvent) => {
+      const menu = menuRef.current;
+      const trigger = triggerRef.current;
+      if (event.defaultPrevented || !menu ||
+        (document.activeElement !== trigger && !menu.contains(document.activeElement))) return;
+
+      if (event.key === 'Tab') {
+        // Let the browser continue sequential navigation from the trigger in either direction.
+        trigger?.focus({ preventScroll: true });
+        onClose();
+        return;
+      }
+      handleRovingMenuKeyDown(event, menu);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenu, triggerRef, menuRef, onClose]);
+}

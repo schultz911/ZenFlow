@@ -33,6 +33,7 @@ import {
 interface OverviewBarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onClearSearch: () => void;
   onOpenAnalytics: () => void;
   characterShortcutsEnabled: boolean;
   freePool: React.ReactNode;
@@ -43,6 +44,7 @@ interface OverviewBarProps {
 export const OverviewBar: React.FC<OverviewBarProps> = ({
   searchQuery,
   onSearchChange,
+  onClearSearch,
   onOpenAnalytics,
   characterShortcutsEnabled,
   freePool,
@@ -426,7 +428,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
               aria-label="Clear workspace search"
               onClick={() => {
                 setLocalSearch('');
-                onSearchChange('');
+                onClearSearch();
               }}
               className="mobile-tap-control absolute inset-y-0 right-0 flex items-center justify-center w-9 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >

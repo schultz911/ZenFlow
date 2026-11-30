@@ -612,6 +612,11 @@ function DashboardContent() {
     setUndoToast(null);
   };
 
+  const clearWorkspaceSearch = useCallback(() => {
+    setSearchQuery('');
+    document.getElementById('task-search-input')?.focus();
+  }, []);
+
   const handleQuickAddTask = useCallback(
     async (
       userId: string,
@@ -859,6 +864,7 @@ function DashboardContent() {
         {/* Main Workspace Container */}
         <main
           id="main-workspace"
+          data-dialog-focus-fallback
           tabIndex={-1}
           className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 lg:px-8 pb-8"
         >
@@ -905,6 +911,7 @@ function DashboardContent() {
           <OverviewBar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            onClearSearch={clearWorkspaceSearch}
             onOpenAnalytics={() => setAnalyticsModalOpen(true)}
             characterShortcutsEnabled={characterShortcutsEnabled}
             sortByPressure={sortByPressure}
@@ -1024,7 +1031,7 @@ function DashboardContent() {
             users={users}
             globalSearch={searchQuery}
             assignmentNotice={assignmentNotice?.fromPipeline ? assignmentNotice : null}
-            onClearSearch={() => setSearchQuery('')}
+            onClearSearch={clearWorkspaceSearch}
             onOpenCreateModal={() => setDisciplineModalOpen(true)}
             onOpenAssignmentModal={task => {
               assignmentFromPipeline.current = true;
@@ -1065,7 +1072,7 @@ function DashboardContent() {
               {searchQuery.trim() ? (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
+                  onClick={clearWorkspaceSearch}
                   className="button-secondary mt-4"
                 >
                   Clear Search
@@ -1082,7 +1089,7 @@ function DashboardContent() {
               )}
             </div>
           ) : laneUsers.length > 0 ? (
-            <section id="member-lanes" aria-label="Member lanes" tabIndex={-1} className="space-y-4 scroll-mt-28">
+            <section id="member-lanes" data-dialog-focus-fallback aria-label="Member lanes" tabIndex={-1} className="space-y-4 scroll-mt-28">
               <div className="hidden items-center justify-between gap-3 sm:flex">
                 <h2 className="text-sm font-semibold text-[var(--text-primary)]">Member lanes</h2>
                 <div className="flex items-center gap-3">
