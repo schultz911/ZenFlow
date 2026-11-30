@@ -847,6 +847,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const fetchAuditLogs = useCallback(async (limit: number = 50): Promise<AuditLogEntry[]> => {
     const res = await fetch(`/api/audit/logs?limit=${limit}`);
+    if (res.status === 403) throw new Error('Your account does not have access to the audit log.');
     if (!res.ok) throw new Error('Audit history could not be loaded');
     return (await res.json()).logs || [];
   }, []);
@@ -1316,7 +1317,11 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
   const syncWithFirestore = useCallback(async () => {
     try {
       const res = await fetch('/api/firestore/sync', { method: 'POST' });
+      if (res.status === 403) {
+        return { success: false, message: 'Only the Superadmin can manually sync the workspace.' };
+      }
       const data = await res.json();
+      if (!res.ok) return { success: false, message: data.message || data.error || 'Could not sync the workspace with Firestore. Try again.' };
       await fetchState();
       await refreshFirestoreStatus();
       return data;

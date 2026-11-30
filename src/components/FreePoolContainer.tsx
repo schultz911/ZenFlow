@@ -30,6 +30,7 @@ interface FreePoolContainerProps {
   onAssignBrief?: (task: Task, targetUserId: string) => void;
   canAddTask?: (userId: string) => boolean;
   onSelectUser?: (user: User) => void;
+  characterShortcutsEnabled: boolean;
   isExpanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
 }
@@ -42,6 +43,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
   onAssignBrief,
   canAddTask,
   onSelectUser,
+  characterShortcutsEnabled,
   isExpanded,
   onExpandedChange,
 }) => {
@@ -163,7 +165,8 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
         type="button"
         aria-expanded={isExpanded}
         aria-controls="free-pool-popover"
-        title="Free Pool shortcut: F"
+        title={characterShortcutsEnabled ? 'Free Pool shortcut: F' : undefined}
+        aria-keyshortcuts={characterShortcutsEnabled ? 'F' : undefined}
         onClick={() => onExpandedChange(!isExpanded)}
         className="free-pool-trigger"
       >

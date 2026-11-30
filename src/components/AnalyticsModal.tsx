@@ -151,6 +151,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const endDateInvalid = invalidDateField === 'end' || projectionTooLong;
   const rangeMessageId = useId();
   const historyKey = `${start}/${end}`;
+  const [historyRetry, setHistoryRetry] = useState(0);
   const [historical, setHistorical] = useState<{ key: string; snapshot: AnalyticsSnapshot | null; error?: string }>();
   useEffect(() => {
     if (!isOpen || !requestedHistory || !start || !end) return;
@@ -163,7 +164,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
         if (!controller.signal.aborted) setHistorical({ key: historyKey, snapshot: null, error: 'Historical analytics could not be loaded.' });
       });
     return () => controller.abort();
-  }, [end, fetchAnalyticsSnapshot, historyKey, isOpen, requestedHistory, start]);
+  }, [end, fetchAnalyticsSnapshot, historyKey, historyRetry, isOpen, requestedHistory, start]);
 
   const past = requestedHistory && historical?.key === historyKey ? historical : undefined;
   const snapshot = past?.snapshot;
@@ -205,6 +206,16 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
     return Array.from(set).sort();
   }, [tasks]);
 
+  const deliveryMembers = useMemo(() => users.filter(user => user.role === 'content' || user.role === 'design'), [users]);
+  const scopeState = {
+    all: { hasOptions: true, hasSelection: true, label: '' },
+    client: { hasOptions: uniqueClients.length > 0, hasSelection: uniqueClients.includes(selectedClientId), label: 'clients' },
+    delivery_unit: { hasOptions: deliveryUnits.length > 0, hasSelection: deliveryUnits.some(unit => unit.id === selectedDeliveryUnitId), label: 'delivery units' },
+    project: { hasOptions: uniqueProjects.length > 0, hasSelection: uniqueProjects.includes(selectedProjectId), label: 'projects' },
+    user: { hasOptions: deliveryMembers.length > 0, hasSelection: deliveryMembers.some(user => user.id === selectedUserId), label: 'members' },
+  }[filterScope];
+  const showScopePicker = !unavailable && scopeState.hasOptions;
+
   // Set default selection when filter scope changes
   useEffect(() => {
     if (requestedHistory && !snapshot) return;
@@ -214,10 +225,10 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
       setSelectedDeliveryUnitId(deliveryUnits[0]?.id ?? '');
     } else if (filterScope === 'project' && !uniqueProjects.includes(selectedProjectId)) {
       setSelectedProjectId(uniqueProjects[0] ?? '');
-    } else if (filterScope === 'user' && !users.some(user => user.id === selectedUserId)) {
-      setSelectedUserId(users[0]?.id ?? '');
+    } else if (filterScope === 'user' && !deliveryMembers.some(user => user.id === selectedUserId)) {
+      setSelectedUserId(deliveryMembers[0]?.id ?? '');
     }
-  }, [filterScope, uniqueClients, deliveryUnits, uniqueProjects, users, selectedClientId, selectedDeliveryUnitId, selectedProjectId, selectedUserId, requestedHistory, snapshot]);
+  }, [filterScope, uniqueClients, deliveryUnits, uniqueProjects, deliveryMembers, selectedClientId, selectedDeliveryUnitId, selectedProjectId, selectedUserId, requestedHistory, snapshot]);
 
   // Filter tasks and users based on active scope (delivery roles only for workspace-wide capacity metrics)
   const { scopedUsers, scopedTasks } = useMemo(() => {
@@ -711,7 +722,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]" />
               </div>
 
-              {filterScope === 'client' && (
+              {showScopePicker && filterScope === 'client' && (
                 <div className="relative">
                   <select
                     aria-label="Analytics client"
@@ -727,7 +738,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 </div>
               )}
 
-              {filterScope === 'delivery_unit' && (
+              {showScopePicker && filterScope === 'delivery_unit' && (
                 <div className="relative">
                   <select
                     aria-label="Analytics delivery unit"
@@ -743,7 +754,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 </div>
               )}
 
-              {filterScope === 'project' && (
+              {showScopePicker && filterScope === 'project' && (
                 <div className="relative">
                   <select
                     aria-label="Analytics project"
@@ -759,7 +770,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 </div>
               )}
 
-              {filterScope === 'user' && (
+              {showScopePicker && filterScope === 'user' && (
                 <div className="relative">
                   <select
                     aria-label="Analytics member"
@@ -767,7 +778,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     onChange={e => setSelectedUserId(e.target.value)}
                     className="field-control !w-auto !border-[var(--accent)]/50 pr-8 max-w-[180px] truncate cursor-pointer"
                   >
-                    {users.filter(u => u.role === 'content' || u.role === 'design').map(u => (
+                    {deliveryMembers.map(u => (
                       <option key={u.id} value={u.id}>{u.name}</option>
                     ))}
                   </select>
@@ -784,17 +795,38 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
             {unavailable ? (
               <div className="ledger-frame p-8 text-center space-y-3">
                 <p id={rangeMessageId} role="status" className="text-xs font-medium text-[var(--text-secondary)]">{unavailable}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTimeframe('today');
-                    setIsRangeMode(false);
-                    todayButton.current?.focus();
-                  }}
-                  className="button-secondary"
-                >
-                  Jump to Today
-                </button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {past?.error && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        scrollRef.current?.focus();
+                        setHistorical(undefined);
+                        setHistoryRetry(attempt => attempt + 1);
+                      }}
+                      className="button-primary"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimeframe('today');
+                      setIsRangeMode(false);
+                      todayButton.current?.focus();
+                    }}
+                    className="button-secondary"
+                  >
+                    Jump to Today
+                  </button>
+                </div>
+              </div>
+            ) : !scopeState.hasSelection ? (
+              <div className="ledger-frame p-8 text-center">
+                <p role="status" className="text-xs font-medium text-[var(--text-secondary)]">
+                  {scopeState.hasOptions ? 'Select a report scope to see its metrics.' : `No ${scopeState.label} are available for this period.`}
+                </p>
               </div>
             ) : <>
             {snapshot && (

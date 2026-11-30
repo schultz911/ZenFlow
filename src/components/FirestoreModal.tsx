@@ -183,6 +183,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
   };
 
   const handleManualSync = async () => {
+    if (!isSuperadmin) return;
     setIsSyncing(true);
     setFeedback(null);
     try {
@@ -195,7 +196,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
       } else {
         setFeedback({
           type: 'error',
-          message: res.message || 'Sync failed. Check Firestore service account permissions.',
+          message: res.message || 'Could not sync the workspace with Firestore. Try again.',
         });
       }
     } catch (err: any) {
@@ -260,20 +261,19 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
   };
 
   const handleToggleAuditFeed = async () => {
-    if ((!showAuditFeed || auditError) && auditLogs.length === 0) {
-      setAuditError(null);
-      setIsLoadingAudit(true);
-      try {
-        const logs = await fetchAuditLogs(50);
-        setAuditLogs(logs);
-      } catch (err) {
-        console.error('Failed to load audit logs:', err);
-        setAuditError('Could not load the audit log. Try again.');
-      } finally {
-        setIsLoadingAudit(false);
-      }
-    }
+    if (isLoadingAudit || !canManageMembers) return;
     setShowAuditFeed(true);
+    setAuditError(null);
+    setIsLoadingAudit(true);
+    try {
+      setAuditLogs(await fetchAuditLogs(50));
+    } catch (err) {
+      console.error('Failed to load audit logs:', err);
+      setAuditError(err instanceof Error && err.message === 'Your account does not have access to the audit log.'
+        ? err.message : 'Could not refresh the audit log. Try again.');
+    } finally {
+      setIsLoadingAudit(false);
+    }
   };
 
   const isConnected = Boolean(firestoreStatus?.connected);
@@ -429,19 +429,21 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                       </dl>
 
                       <div className="connections-actions flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={handleManualSync}
-                          disabled={isSyncing}
-                          className="button-primary flex-1 min-w-0 whitespace-normal"
-                        >
-                          {isSyncing ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="h-3.5 w-3.5" />
-                          )}
-                          <span>{isSyncing ? 'Syncing...' : 'Sync Workspace with Firestore'}</span>
-                        </button>
+                        {isSuperadmin && (
+                          <button
+                            type="button"
+                            onClick={handleManualSync}
+                            disabled={isSyncing}
+                            className="button-primary flex-1 min-w-0 whitespace-normal"
+                          >
+                            {isSyncing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            )}
+                            <span>{isSyncing ? 'Syncing...' : 'Sync Workspace with Firestore'}</span>
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -454,6 +456,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                           <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
                         </button>
                       </div>
+
+                      {!isSuperadmin && <p className="text-[11px] text-[var(--text-secondary)]">Only the Superadmin can manually sync the workspace.</p>}
 
                       {isSuperadmin && (
                         <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
@@ -803,7 +807,10 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                 <div>
                   <button
                     type="button"
-                    onClick={() => toggleSection('audit')}
+                    onClick={() => {
+                      toggleSection('audit');
+                      if (!expandedSections.audit && showAuditFeed) void handleToggleAuditFeed();
+                    }}
                     aria-expanded={expandedSections.audit}
                     className="connections-section w-full flex items-center justify-between gap-2 px-4 py-3 bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left"
                   >
@@ -849,56 +856,72 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         </div>
                       </dl>
 
-                      <div className="connections-actions flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={downloadAuditLogs}
-                          className="button-primary flex-1 min-w-0 whitespace-normal"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          <span>Download Audit Stream (NDJSON)</span>
-                        </button>
+                      {canManageMembers ? (
+                        <div className="connections-actions flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={downloadAuditLogs}
+                            className="button-primary flex-1 min-w-0 whitespace-normal"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>Download Audit Stream (NDJSON)</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => showAuditFeed ? setShowAuditFeed(false) : void handleToggleAuditFeed()}
-                          disabled={isLoadingAudit || !canManageMembers}
-                          className="button-secondary shrink-0"
-                        >
-                          {isLoadingAudit ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          ) : showAuditFeed ? (
-                            <ChevronUp className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          )}
-                          <span>{showAuditFeed ? 'Hide Log' : 'View Log'}</span>
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isLoadingAudit) return;
+                              if (showAuditFeed) setShowAuditFeed(false);
+                              else void handleToggleAuditFeed();
+                            }}
+                            aria-disabled={isLoadingAudit}
+                            className="button-secondary shrink-0"
+                          >
+                            {isLoadingAudit ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : showAuditFeed ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                            <span>{showAuditFeed ? 'Hide Log' : 'View Log'}</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-[var(--text-secondary)]">Your role does not have access to view or download the audit log.</p>
+                      )}
 
                       {/* Expandable Recent Audit Log Feed */}
-                      {showAuditFeed && (
-                        <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-primary)] p-3 text-[11px] font-mono space-y-2 max-h-56 overflow-y-auto">
+                      {canManageMembers && showAuditFeed && (
+                        <div role="region" aria-label="Recent audit events" tabIndex={0} className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-primary)] p-3 text-[11px] font-mono space-y-2 max-h-56 overflow-y-auto focus-visible:outline-offset-[-2px]">
                           <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] border-b border-[var(--border)] pb-1.5 tabular-nums">
-                            <span>Recent Audit Events ({auditLogs.length})</span>
+                            <span>Showing {Math.min(auditLogs.length, 20)} of {auditLogs.length} fetched events</span>
                             <span>Immutable Stream</span>
                           </div>
-                          {auditError ? (
-                            <div role="alert" className="text-xs">{auditError} <button type="button" className="underline" onClick={handleToggleAuditFeed}>Retry</button></div>
-                          ) : auditLogs.length === 0 ? (
+                          {isLoadingAudit && <p role="status">Loading audit events…</p>}
+                          {auditError && (
+                            <div role="alert" className="text-xs">{auditError} <button type="button" className="underline" onClick={event => {
+                              event.currentTarget.closest<HTMLElement>('[role="region"]')?.focus();
+                              void handleToggleAuditFeed();
+                            }}>Retry</button></div>
+                          )}
+                          {auditLogs.length === 0 ? !isLoadingAudit && !auditError && (
                             <div className="text-[var(--text-muted)] py-3 text-center font-sans text-xs">No audit records logged yet.</div>
                           ) : (
                             auditLogs.slice(0, 20).map(entry => (
                               <div key={entry.id} className="border-b border-[var(--border-subtle)] pb-1.5 last:border-0 last:pb-0">
-                                <div className="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[var(--text-secondary)]">
                                   <span className="text-[var(--accent-ink)] uppercase text-[11px] font-semibold tracking-wider truncate">
                                     [{entry.category}] {entry.action}
                                   </span>
-                                  <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
-                                    {new Date(entry.timestamp).toLocaleTimeString()}
-                                  </span>
+                                  <time dateTime={entry.timestamp} className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                                    {new Date(entry.timestamp).toLocaleString(undefined, {
+                                      year: 'numeric', month: 'short', day: 'numeric',
+                                      hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+                                    })}
+                                  </time>
                                 </div>
-                                <div className="text-[var(--text-primary)] text-[11px] truncate mt-0.5">
+                                <div className="text-[var(--text-primary)] text-[11px] wrap-anywhere mt-0.5">
                                   {entry.details || `${entry.targetType}:${entry.targetId}`}
                                 </div>
                                 {entry.actor?.name && (

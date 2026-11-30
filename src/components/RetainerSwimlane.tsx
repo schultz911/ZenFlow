@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { createPortal } from 'react-dom';
+import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { motion } from 'motion/react';
 import { Task, User } from '../types';
 import { formatBillableHours, formatDateOnly, getTaskBillableMs } from '../utils/workload';
@@ -69,30 +70,38 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
     }
   }, [isAdding]);
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const dismissDraft = useCallback(() => {
+    setConfirmDiscard(false);
+    setIsAdding(false);
+    setNewTitle('');
+    setSaveError(false);
+  }, []);
+  const requestDismiss = () => {
+    if (newTitle.trim()) setConfirmDiscard(true);
+    else dismissDraft();
+  };
+
   // Click outside to dismiss quick add in retainer
   useEffect(() => {
-    if (!isAdding || isSubmitting) return;
+    if (!isAdding || isSubmitting || confirmDiscard) return;
 
-    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      const target = e.target as Node;
-      if (
-        (quickAddCardRef.current && quickAddCardRef.current.contains(target)) ||
-        (toggleBtnRef.current && toggleBtnRef.current.contains(target))
-      ) {
-        return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || quickAddCardRef.current?.contains(target) ||
+          toggleBtnRef.current?.contains(target)) return;
+      if (newTitle.trim()) {
+        event.preventDefault();
+        event.stopPropagation();
+        setConfirmDiscard(true);
+      } else {
+        dismissDraft();
       }
-      setIsAdding(false);
-      setNewTitle('');
-      setSaveError(false);
     };
 
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
-  }, [isAdding, isSubmitting]);
+    document.addEventListener('click', handleClickOutside, true);
+    return () => document.removeEventListener('click', handleClickOutside, true);
+  }, [isAdding, isSubmitting, confirmDiscard, newTitle, dismissDraft]);
 
   const handleCommitAdd = async () => {
     const trimmed = newTitle.trim();
@@ -145,9 +154,8 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
               aria-disabled={isSubmitting || undefined}
               onClick={() => {
                 if (isSubmitting) return;
-                setSaveError(false);
-                setIsAdding(prev => !prev);
-                setNewTitle('');
+                if (isAdding) requestDismiss();
+                else setIsAdding(true);
               }}
               title={isAdding ? 'Cancel adding task' : 'Add ongoing task'}
               className={`mobile-tap-control sm:min-h-0 flex items-center gap-1 rounded-[5px] px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
@@ -193,10 +201,8 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
                 e.preventDefault();
                 handleCommitAdd();
               } else if (e.key === 'Escape' && !isSubmitting) {
-                setNewTitle('');
-                setSaveError(false);
-                toggleBtnRef.current?.focus({ preventScroll: true });
-                setIsAdding(false);
+                if (!newTitle.trim()) toggleBtnRef.current?.focus({ preventScroll: true });
+                requestDismiss();
               }
             }}
             placeholder="Ongoing task name... (Enter to save, Esc to cancel)"
@@ -294,6 +300,20 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
           })}
         </div>
       )}
+      {confirmDiscard && createPortal(
+        <DiscardConfirmation
+          title="Discard Ongoing draft"
+          onKeep={() => {
+            setConfirmDiscard(false);
+            requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+          }}
+          onDiscard={() => {
+            dismissDraft();
+            requestAnimationFrame(() => toggleBtnRef.current?.focus({ preventScroll: true }));
+          }}
+        />, document.body
+      )}
+
       {menuTask && createPortal(
         <div ref={menuRef} role="menu" aria-label={`Actions for ${menuTask.title}`}
           style={menuPosition ? { top: menuPosition.top, left: menuPosition.left } : { top: 0, left: 0, visibility: 'hidden' }}

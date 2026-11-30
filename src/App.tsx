@@ -458,7 +458,7 @@ function DashboardContent() {
           target.isContentEditable
         )
       );
-      if (isEditable || document.querySelector('[role="dialog"]')) return;
+      if (isEditable || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
 
       if (e.key === '/') {
         const searchInput = document.getElementById('task-search-input') as HTMLInputElement | null;
@@ -941,6 +941,7 @@ function DashboardContent() {
                 } : undefined}
                 canAddTask={canEditUserTasks}
                 onSelectUser={handleSelectFreeResource}
+                characterShortcutsEnabled={characterShortcutsEnabled}
                 isExpanded={freePoolOpen}
                 onExpandedChange={setFreePoolOpen}
               />

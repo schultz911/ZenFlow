@@ -129,6 +129,27 @@ try {
   await details.waitFor({ state: 'detached' });
   await card.waitFor({ state: 'detached' });
 
+  await page.goto(base);
+  await page.locator('#member-actions-btn-cd-1').click();
+  await page.getByRole('menuitem', { name: 'Add Ongoing Task' }).click();
+  const ongoingTitle = page.getByPlaceholder(/Ongoing task name/);
+  await ongoingTitle.fill('Keep this Ongoing draft');
+  const designTab = page.locator('#tab-design');
+  await designTab.click();
+  const discard = page.getByRole('alertdialog', { name: 'Discard Ongoing draft' });
+  await discard.waitFor();
+  await page.keyboard.press('a');
+  await page.keyboard.press('3');
+  assert.equal(await page.getByRole('dialog', { name: 'Workspace analytics' }).count(), 0);
+  assert.equal(await designTab.getAttribute('aria-pressed'), 'false');
+  await page.keyboard.press('Escape');
+  await discard.waitFor({ state: 'detached' });
+  assert.equal(await ongoingTitle.inputValue(), 'Keep this Ongoing draft');
+  await designTab.click();
+  await discard.getByRole('button', { name: 'Discard', exact: true }).click();
+  await page.keyboard.press('3');
+  await page.waitForFunction(() => document.querySelector('#tab-design')?.getAttribute('aria-pressed') === 'true');
+
   console.log('Laptop audit regressions passed');
 } finally {
   await browser.close();
