@@ -111,7 +111,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedUserId, setSelectedUserId] = useState<string>('');
 
-  const { start, end } = useMemo(() => {
+  const { start, end, invalidDateField, dateError } = useMemo(() => {
     if (timeframe === 'today') return { start: today, end: today };
     if (timeframe === 'week') {
       const monday = parseLocalDate(today)!;
@@ -121,7 +121,15 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
       return { start: formatLocalDateKey(monday), end: formatLocalDateKey(sunday) };
     }
     const endDate = isRangeMode ? customEndDate : customDate;
-    if (!isAnalyticsDate(customDate) || !isAnalyticsDate(endDate) || customDate > endDate) return {};
+    if (!isAnalyticsDate(customDate)) {
+      return { invalidDateField: 'start', dateError: isRangeMode ? 'Enter a start date.' : 'Enter a date.' };
+    }
+    if (!isAnalyticsDate(endDate)) {
+      return { invalidDateField: 'end', dateError: 'Enter an end date.' };
+    }
+    if (customDate > endDate) {
+      return { invalidDateField: 'end', dateError: 'Choose an end date on or after the start date.' };
+    }
     return { start: customDate, end: endDate };
   }, [timeframe, today, customDate, customEndDate, isRangeMode]);
 
@@ -138,9 +146,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
     }
     return { liveDates, projectionTooLong: day <= lastDay };
   }, [start, end, today, requestedHistory, futureOnly]);
-  const rangeError = !start ? 'Select a valid date range.'
-    : projectionTooLong ? 'Choose an end date within 366 days of today, including today.'
-    : '';
+  const rangeError = dateError || (projectionTooLong ? 'Choose an end date within 366 days of today, including today.' : '');
+  const startDateInvalid = invalidDateField === 'start';
+  const endDateInvalid = invalidDateField === 'end' || projectionTooLong;
   const rangeMessageId = useId();
   const historyKey = `${start}/${end}`;
   const [historical, setHistorical] = useState<{ key: string; snapshot: AnalyticsSnapshot | null; error?: string }>();
@@ -645,7 +653,8 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   <input
                     type="date"
                     aria-label="Analytics start date"
-                    aria-describedby={rangeError ? rangeMessageId : undefined}
+                    aria-invalid={startDateInvalid || undefined}
+                    aria-describedby={startDateInvalid ? rangeMessageId : undefined}
                     value={customDate}
                     onChange={e => setCustomDate(e.target.value)}
                     className="bg-transparent text-xs text-[var(--text-primary)] focus:outline-none cursor-pointer"
@@ -659,8 +668,8 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                       <input
                         type="date"
                         aria-label="Analytics end date"
-                        aria-invalid={Boolean(rangeError)}
-                        aria-describedby={rangeError ? rangeMessageId : undefined}
+                        aria-invalid={endDateInvalid || undefined}
+                        aria-describedby={endDateInvalid ? rangeMessageId : undefined}
                         value={customEndDate}
                         onChange={e => setCustomEndDate(e.target.value)}
                         className="bg-transparent text-xs text-[var(--text-primary)] focus:outline-none cursor-pointer"

@@ -107,11 +107,11 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="delete-user-modal"
-            className="w-full max-w-md my-auto overflow-hidden"
+            className="flex w-full max-w-md flex-col my-auto overflow-hidden"
           >
             {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved deletion choice" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
             {/* Header */}
-            <div className="dialog-header">
+            <div className="dialog-header shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-8 w-8 items-center justify-center rounded-[7px] bg-red-600/10 text-red-600 dark:text-red-400 border border-red-600/20 shrink-0">
                   <AlertTriangle className="h-4 w-4" />
@@ -131,7 +131,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="min-h-0 overflow-y-auto p-5 space-y-4">
               {deleteError && (
                 <div role="alert" className="callout callout-danger flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -237,7 +237,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
             </div>
 
             {/* Footer Actions */}
-            <div className="dialog-footer">
+            <div className="dialog-footer shrink-0">
               <button
                 type="button"
                 onClick={requestClose}

@@ -21,6 +21,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
   onSelectTask,
 }) => {
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
+  const [focusedDate, setFocusedDate] = useState<string | null>(null);
 
   const userTasks = useMemo(() => {
     if (!isOpen || !user) return [];
@@ -39,7 +40,8 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
 
   const maxBarHeight = 65;
   const maxCountScale = Math.max(3, velocity?.maxDayCount || 3);
-  const activeHoverDay = velocity?.days?.find(d => d.dateStr === hoveredDate);
+  const inspectedDate = hoveredDate ?? focusedDate;
+  const inspectedDay = velocity?.days?.find(day => day.dateStr === inspectedDate);
 
   return (
     <AnimatePresence>
@@ -214,7 +216,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                         ? Math.max(10, (day.completedCount / maxCountScale) * maxBarHeight)
                         : 3;
                       const barY = 96 - barH;
-                      const isHovered = hoveredDate === day.dateStr;
+                      const isInspected = inspectedDate === day.dateStr;
 
                       return (
                         <g
@@ -225,8 +227,8 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                           className="group focus:outline-none"
                           onMouseEnter={() => setHoveredDate(day.dateStr)}
                           onMouseLeave={() => setHoveredDate(null)}
-                          onFocus={() => setHoveredDate(day.dateStr)}
-                          onBlur={() => setHoveredDate(null)}
+                          onFocus={() => setFocusedDate(day.dateStr)}
+                          onBlur={() => setFocusedDate(null)}
                         >
                           <rect
                             x={slotX}
@@ -234,7 +236,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                             width={colWidth}
                             height={120}
                             rx={6}
-                            fill={isHovered ? 'var(--surface-subtle)' : 'transparent'}
+                            fill={isInspected ? 'var(--surface-subtle)' : 'transparent'}
                           />
 
                           <rect
@@ -250,7 +252,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                                   : 'var(--success)'
                                 : 'var(--border)'
                             }
-                            opacity={hasCompleted ? (isHovered ? 1 : 0.88) : 0.7}
+                            opacity={hasCompleted ? (isInspected ? 1 : 0.88) : 0.7}
                           />
 
                           <text
@@ -267,8 +269,8 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                             x={slotX + colWidth / 2}
                             y={112}
                             textAnchor="middle"
-                            fill={day.isToday ? 'var(--accent)' : isHovered ? 'var(--text-primary)' : 'var(--text-secondary)'}
-                            className={`text-[11px] select-none ${day.isToday || isHovered ? 'font-semibold' : 'font-medium'}`}
+                            fill={day.isToday ? 'var(--accent)' : isInspected ? 'var(--text-primary)' : 'var(--text-secondary)'}
+                            className={`text-[11px] select-none ${day.isToday || isInspected ? 'font-semibold' : 'font-medium'}`}
                           >
                             {day.dayLabel}
                           </text>
@@ -287,14 +289,14 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                     })}
                   </svg>
 
-                  {/* Dynamic Hover Readout */}
+                  {/* Daily throughput details */}
                   <div className="min-h-[20px] mt-1.5 text-center tabular-nums">
-                    {activeHoverDay ? (
+                    {inspectedDay ? (
                       <p className="text-[11px] font-medium text-[var(--text-secondary)]">
-                        <span className="font-semibold text-[var(--text-primary)]">{activeHoverDay.displayDate} ({activeHoverDay.dayLabel}):</span>{' '}
-                        {activeHoverDay.completedCount > 0 ? (
+                        <span className="font-semibold text-[var(--text-primary)]">{inspectedDay.displayDate} ({inspectedDay.dayLabel}):</span>{' '}
+                        {inspectedDay.completedCount > 0 ? (
                           <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
-                            {activeHoverDay.completedCount} {activeHoverDay.completedCount === 1 ? 'task' : 'tasks'} completed ({activeHoverDay.completedPoints} points)
+                            {inspectedDay.completedCount} {inspectedDay.completedCount === 1 ? 'task' : 'tasks'} completed ({inspectedDay.completedPoints} points)
                           </span>
                         ) : (
                           <span>No completed tasks</span>

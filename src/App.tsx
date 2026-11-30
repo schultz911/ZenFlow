@@ -156,6 +156,8 @@ function DashboardContent() {
     undo: () => Promise<void>;
   } | null>(null);
   const [undoToastHasFocus, setUndoToastHasFocus] = useState(false);
+  const assignmentNoticeRef = useRef<HTMLDivElement>(null);
+  const assignmentNoticePreviousFocus = useRef<HTMLElement | null>(null);
   const undoToastRef = useRef<HTMLDivElement>(null);
   const undoToastPreviousFocus = useRef<HTMLElement | null>(null);
 
@@ -601,6 +603,17 @@ function DashboardContent() {
     return () => clearTimeout(timer);
   }, [undoToast, undoToastHasFocus]);
 
+  const dismissAssignmentNotice = () => {
+    if (assignmentNoticeRef.current?.contains(document.activeElement)) {
+      assignmentNoticePreviousFocus.current?.focus({ preventScroll: true });
+      if (assignmentNoticeRef.current.contains(document.activeElement)) {
+        (document.getElementById('workspace-pipeline') ?? document.getElementById('task-search-input'))?.focus();
+      }
+    }
+    assignmentNoticePreviousFocus.current = null;
+    setAssignmentNotice(null);
+  };
+
   const dismissUndoToast = () => {
     if (undoToastRef.current?.contains(document.activeElement)) {
       undoToastPreviousFocus.current?.focus();
@@ -937,7 +950,10 @@ function DashboardContent() {
           {/* Onboarding Checklist */}
           <OnboardingChecklist
             forceOpen={setupChecklistOpen}
-            onCloseForceOpen={() => setSetupChecklistOpen(false)}
+            onDismiss={() => {
+              setSetupChecklistOpen(false);
+              document.getElementById('workspace-pipeline')?.focus();
+            }}
           />
 
           <p role="status" className="sr-only">
@@ -1251,6 +1267,7 @@ function DashboardContent() {
           task={selectedTaskForAssignment}
           initialAssigneeId={assignmentPresetUserId}
           onAssigned={(taskId, member, destination) => {
+            assignmentNoticePreviousFocus.current = null;
             setAssignmentNotice({ taskId, member, destination, fromPipeline: assignmentFromPipeline.current });
             if (!assignmentFromPipeline.current) window.setTimeout(() => document.getElementById('assignment-result')?.focus(), 150);
           }}
@@ -1261,60 +1278,73 @@ function DashboardContent() {
           }}
         />
 
-        {assignmentNotice && (
-          <div id="assignment-result" tabIndex={-1} role="status" aria-live="polite" className="free-pool-panel fixed bottom-4 left-4 z-40 flex flex-wrap items-center gap-3 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs text-[var(--text-primary)]">
-            <span>{syncStatus === 'offline' ? 'Saved locally, pending sync' : assignmentNotice.member === 'Unassigned' ? 'Estimates saved' : 'Assignment saved'} · {assignmentNotice.member} · {assignmentNotice.destination}</span>
-            <button type="button" className="button-secondary" onClick={() => {
-              const task = tasks.find(item => item.id === assignmentNotice.taskId);
-              if (task) handleEditTask(task);
-              setAssignmentNotice(null);
-            }}>View task</button>
-            <button type="button" aria-label="Dismiss assignment confirmation" onClick={() => setAssignmentNotice(null)} className="icon-button"><X className="h-4 w-4" /></button>
-          </div>
-        )}
-        {/* Undo Toast */}
-        {undoToast && (!activeDragInfo || undoToastHasFocus) && (
-          <div
-            ref={undoToastRef}
-            role="status"
-            aria-live="polite"
-            onFocus={event => {
-              if (event.currentTarget.contains(event.relatedTarget)) return;
-              undoToastPreviousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-              setUndoToastHasFocus(true);
-            }}
-            onBlur={event => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setUndoToastHasFocus(false);
-            }}
-            className="free-pool-panel fixed bottom-12 sm:bottom-4 left-4 z-40 flex items-center gap-2.5 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs text-[var(--text-primary)] max-w-[calc(100vw-2rem)] sm:max-w-sm"
-          >
-            <span className="truncate font-medium">{undoToast.message}</span>
-            <button
-              type="button"
-              onClick={async () => {
-                const action = undoToast;
-                dismissUndoToast();
-                await action.undo().catch(err => {
-                  setWorkspaceNotice(err instanceof Error ? err.message : 'Could not undo the last action. Check the task’s current state before trying again.');
-                });
+        <div className="pointer-events-none fixed bottom-12 left-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 sm:bottom-4">
+          {assignmentNotice && (
+            <div
+              ref={assignmentNoticeRef}
+              id="assignment-result"
+              tabIndex={-1}
+              role="status"
+              aria-live="polite"
+              onFocus={event => {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                assignmentNoticePreviousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
               }}
-              className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink-strong)] hover:bg-blue-100 dark:hover:bg-blue-500/25 shrink-0 cursor-pointer"
-              style={{ minHeight: 'auto' }}
+              className="free-pool-panel pointer-events-auto flex flex-wrap items-center gap-3 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] p-3 text-xs text-[var(--text-primary)]"
             >
-              <RotateCcw className="h-3 w-3" />
-              <span>Undo</span>
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              onClick={dismissUndoToast}
-              className="rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
-              style={{ minHeight: 'auto' }}
+              <span className="min-w-0 wrap-anywhere">{syncStatus === 'offline' ? 'Saved locally, pending sync' : assignmentNotice.member === 'Unassigned' ? 'Estimates saved' : 'Assignment saved'} · {assignmentNotice.member} · {assignmentNotice.destination}</span>
+              <button type="button" className="button-secondary" onClick={() => {
+                const task = tasks.find(item => item.id === assignmentNotice.taskId);
+                dismissAssignmentNotice();
+                if (task) handleEditTask(task);
+              }}>View task</button>
+              <button type="button" aria-label="Dismiss assignment confirmation" onClick={dismissAssignmentNotice} className="icon-button"><X className="h-4 w-4" /></button>
+            </div>
+          )}
+          {/* Undo Toast */}
+          {undoToast && (!activeDragInfo || undoToastHasFocus) && (
+            <div
+              ref={undoToastRef}
+              role="status"
+              aria-live="polite"
+              onFocus={event => {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                undoToastPreviousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+                setUndoToastHasFocus(true);
+              }}
+              onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) setUndoToastHasFocus(false);
+              }}
+              className="free-pool-panel pointer-events-auto flex items-center gap-2.5 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs text-[var(--text-primary)] sm:max-w-sm"
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+              <span className="truncate font-medium">{undoToast.message}</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const action = undoToast;
+                  dismissUndoToast();
+                  await action.undo().catch(err => {
+                    setWorkspaceNotice(err instanceof Error ? err.message : 'Could not undo the last action. Check the task’s current state before trying again.');
+                  });
+                }}
+                className="inline-flex items-center gap-1 rounded-[5px] bg-[var(--accent-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-ink-strong)] hover:bg-blue-100 dark:hover:bg-blue-500/25 shrink-0 cursor-pointer"
+                style={{ minHeight: 'auto' }}
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Undo</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss notification"
+                onClick={dismissUndoToast}
+                className="rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
+                style={{ minHeight: 'auto' }}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
 
         <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
 

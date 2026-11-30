@@ -1,17 +1,17 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { Check, Loader2, X, KeyRound, FolderKanban, Webhook, ChevronDown, ExternalLink } from 'lucide-react';
 import { useAuth, useClickUp, useWorkspace } from '../context/DashboardContext';
 
 interface OnboardingChecklistProps {
   forceOpen: boolean;
-  onCloseForceOpen: () => void;
+  onDismiss: () => void;
 }
 
 const DISMISS_PREFIX = 'zenflow_onboarding_dismissed_v1_';
 
 export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   forceOpen,
-  onCloseForceOpen,
+  onDismiss,
 }) => {
   const { currentUser, isSuperadmin, canAssignTask, canCreatePipelineTask } = useAuth();
   const { updateUserProfile } = useWorkspace();
@@ -33,6 +33,9 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   const [hasSynced, setHasSynced] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const focusAfterToggle = useRef(false);
+  const expandedHeading = useRef<HTMLHeadingElement>(null);
+  const finishSetupButton = useRef<HTMLButtonElement>(null);
 
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [connectingKey, setConnectingKey] = useState(false);
@@ -155,6 +158,13 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
       });
   }, [shouldShow, userId, step1Done, step2Done, webhookStatusLoaded, webhookRegistered, webhookNonFatalDone, registerClickupWebhook]);
 
+  const showCompactStrip = !forceOpen && !isExpanded && step1Done;
+  useLayoutEffect(() => {
+    if (!shouldShow || (!forceOpen && !focusAfterToggle.current)) return;
+    focusAfterToggle.current = false;
+    (showCompactStrip ? finishSetupButton.current : expandedHeading.current)?.focus();
+  }, [forceOpen, isExpanded, showCompactStrip, shouldShow]);
+
   if (!shouldShow || !currentUser) return null;
 
   const matchedMember = clickupMembers.find(
@@ -162,7 +172,10 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   );
 
   const completedCount = (isSuperadmin ? [step1Done, step2Done, step3Done] : [step1Done, step2Done]).filter(Boolean).length;
-  const showCompactStrip = !forceOpen && !isExpanded && step1Done;
+  const toggleExpanded = (expanded: boolean) => {
+    focusAfterToggle.current = true;
+    setIsExpanded(expanded);
+  };
 
   const handleDismiss = () => {
     try {
@@ -170,7 +183,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
     } catch {}
     setDismissed(true);
     setIsExpanded(false);
-    onCloseForceOpen();
+    onDismiss();
   };
 
   const handleConnectKey = async (e: React.FormEvent) => {
@@ -254,7 +267,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         id="workspace-onboarding-checklist"
         aria-label="Workspace Setup"
         className={`mb-3 rounded-[9px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 flex-wrap items-center justify-between gap-2 text-xs ${
-          forceOpen ? 'flex' : 'hidden sm:flex'
+          mobileOpen ? 'flex' : 'hidden sm:flex'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -267,7 +280,8 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setIsExpanded(true)}
+            ref={finishSetupButton}
+            onClick={() => toggleExpanded(true)}
             className="mobile-tap-control rounded-[5px] border border-[var(--border)] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2.5 py-1 sm:min-h-0 text-[11px] font-semibold text-[var(--accent-ink)] transition-colors cursor-pointer"
           >
             Finish setup
@@ -303,7 +317,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               type="button"
               onClick={() => {
                 setMobileOpen(true);
-                setIsExpanded(true);
+                toggleExpanded(true);
               }}
               className="mobile-tap-control rounded-[5px] px-2.5 py-1 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--surface-subtle)] cursor-pointer"
             >
@@ -328,7 +342,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
       >
       <div className="ledger-band flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <p className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">Workspace Setup</p>
+          <h2 ref={expandedHeading} tabIndex={-1} className="text-[13px] font-bold tracking-tight text-[var(--text-primary)]">Workspace Setup</h2>
           <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
             {completedCount}/{totalSteps} complete
           </span>
@@ -337,7 +351,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
           {!forceOpen && step1Done && (
             <button
               type="button"
-              onClick={() => setIsExpanded(false)}
+              onClick={() => toggleExpanded(false)}
               className="mobile-tap-control rounded-[5px] px-2 py-1 sm:min-h-0 text-[11px] font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               Collapse

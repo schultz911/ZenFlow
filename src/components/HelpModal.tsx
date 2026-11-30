@@ -17,7 +17,8 @@ export function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
             </header>
-            <div className="overflow-y-auto px-5 py-2 divide-y divide-[var(--border-subtle)]">
+            <div role="region" aria-label="Help topics" tabIndex={0}
+              className="min-h-0 overflow-y-auto px-5 py-2 divide-y divide-[var(--border-subtle)] focus-visible:outline-offset-[-2px]">
               <section className="py-3">
                 <h3 className="text-sm font-semibold">Create and track a brief</h3>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">If you can create briefs, choose <strong>New Brief</strong> in Pipeline, fill in the required fields, then select <strong>Create Brief</strong>. Search for the title and open the card to check its status and assignee.</p>

@@ -323,6 +323,9 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                         {m.profilePicture ? (
                           <img
                             src={m.profilePicture}
+                            loading="lazy"
+                            width={24}
+                            height={24}
                             alt={m.username}
                             className="h-6 w-6 rounded-[5px] object-cover shrink-0"
                           />
