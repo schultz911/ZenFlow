@@ -199,7 +199,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
 
                 {/* SVG Bar Chart */}
                 <div className="p-4 bg-[var(--surface)] relative">
-                  <svg viewBox="0 0 560 135" className="w-full h-auto max-h-[155px] overflow-visible">
+                  <svg viewBox="0 0 560 135" className="w-full h-auto max-h-[155px] overflow-visible forced-colors:[&_text]:fill-[CanvasText]">
                     <line x1="8" y1="96" x2="552" y2="96" stroke="var(--border)" strokeWidth="1" />
 
                     {velocity.days.map((day, i) => {
@@ -258,7 +258,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                             y={hasCompleted ? barY - 6 : 86}
                             textAnchor="middle"
                             fill={hasCompleted ? 'var(--text-primary)' : 'var(--text-muted)'}
-                            className={`text-[11px] tabular-nums select-none ${hasCompleted ? 'font-semibold' : 'font-medium opacity-70'}`}
+                            className={`text-[11px] tabular-nums select-none ${hasCompleted ? 'font-semibold' : 'font-medium'}`}
                           >
                             {day.completedCount}
                           </text>

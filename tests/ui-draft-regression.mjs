@@ -24,6 +24,7 @@ try {
       assert.equal(await field.inputValue(), value);
     }
     if (mode === 'billable') {
+      await page.getByRole('button', { name: 'Add 15m' }).click();
       await page.getByRole('button', { name: /apply correction/i }).click();
       assert.match(await page.locator('[role="alert"]').first().innerText(), /changed while you were editing/);
       assert.equal(await field.inputValue(), value);

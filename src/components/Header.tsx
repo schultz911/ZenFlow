@@ -212,6 +212,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => setDarkMode(prev => !prev)}
               aria-label="Toggle dark mode"
+              aria-pressed={darkMode}
               title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               className="icon-button border border-[var(--border)] bg-[var(--surface)]"
             >
@@ -316,7 +317,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   onKeyDown={e => {
                     handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget);
                   }}
-                  className="menu-surface absolute right-0 mt-1.5 w-72 rounded-[9px] border border-[var(--border)] p-1.5 z-50 text-[var(--text-primary)]"
+                  className="menu-surface absolute right-0 mt-1.5 max-h-[calc(100dvh-var(--header-height)-0.75rem)] w-72 overflow-y-auto overscroll-y-contain scroll-py-1.5 rounded-[9px] border border-[var(--border)] p-1.5 z-50 text-[var(--text-primary)]"
                 >
                   {currentUser && (
                     <div className="border-b border-[var(--border-subtle)] px-2.5 pb-2.5 pt-1.5">
@@ -342,10 +343,12 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                           <span className="tabular-nums text-[var(--accent-ink)]">{accessRequests.length}</span>
                         </div>
                         {dismissError && <p role="alert" className="text-xs text-red-600 px-2">{dismissError}</p>}
-                        <div className="max-h-48 overflow-y-auto space-y-1 px-1">
+                        <div className="space-y-1 px-1">
                           {accessRequests.map(reqItem => (
                             <div
                               key={reqItem.id}
+                              role="group"
+                              aria-label={reqItem.email}
                               className="flex items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 hover:bg-[var(--surface-subtle)]"
                             >
                               <div className="min-w-0">
@@ -355,10 +358,12 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                               <div className="flex items-center gap-1 shrink-0">
                                 <button
                                   type="button"
+                                  role="menuitem"
+                                  aria-label={`Approve request for ${reqItem.email}`}
                                   onClick={() => {
                                     setUserDropdownOpen(false);
                                     document.getElementById('user-profile-menu-button')?.focus();
-                          onOpenNewUserModal({ name: reqItem.name, email: reqItem.email });
+                                    onOpenNewUserModal({ name: reqItem.name, email: reqItem.email });
                                   }}
                                   className="rounded-[5px] bg-[var(--accent)] px-2 py-1 text-[11px] font-medium text-white hover:bg-[var(--accent-hover)] cursor-pointer"
                                 >
@@ -366,6 +371,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                                 </button>
                                 <button
                                   type="button"
+                                  role="menuitem"
                                   aria-label={`Dismiss request for ${reqItem.email}`}
                                   onClick={() => {
                                     setDismissError(null);

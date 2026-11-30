@@ -1,5 +1,6 @@
 import { DiscardConfirmation } from './ui/DiscardConfirmation';
 import { DialogPanel } from './ui/DialogPanel';
+import { DeleteTaskModal } from './DeleteTaskModal';
 import { CognitiveLoadSelector } from './ui/CognitiveLoadSelector';
 import { PrioritySelector } from './ui/PrioritySelector';
 import { ContentSpecFields, DesignSpecFields } from './forms/DisciplineSpecFields';
@@ -526,24 +527,11 @@ export const TaskModal: React.FC<TaskModalProps> = ({
     }
   };
 
-  const handleDelete = async () => {
-    if (!taskToEdit || !canEdit) return;
-    setIsSubmitting(true);
-    try {
-      await deleteTask(taskToEdit.id);
-      onClose();
-    } catch (err: any) {
-      console.error(err);
-      setSubmitError(err?.message || 'Failed to delete task');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          key="task-details"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -607,9 +595,14 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 {taskToEdit && canEdit && (
                   <button
                     type="button"
-                    onClick={() => setShowConfirmDelete(!showConfirmDelete)}
+                    onClick={event => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      setShowConfirmDelete(true);
+                    }}
                     title="Delete task"
                     aria-label="Delete task"
+                    aria-haspopup="dialog"
+                    disabled={isSubmitting}
                     className="icon-button hover:!text-red-600 dark:hover:!text-red-400"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -780,35 +773,6 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                   <div role="alert" className="callout callout-danger flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{submitError}</span>
-                  </div>
-                )}
-
-                {/* Delete Confirmation Banner */}
-                {showConfirmDelete && (
-                  <div className="callout callout-danger space-y-2">
-                    <p className="text-xs font-semibold">
-                      Are you sure you want to delete this task?
-                    </p>
-                    <p className="text-[11px] opacity-90">
-                      This action cannot be undone. All activity logs and tracking history for this task will be permanently removed.
-                    </p>
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleDelete}
-                        disabled={isSubmitting}
-                        className="button-danger"
-                      >
-                        Yes, Delete Task
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmDelete(false)}
-                        className="button-secondary"
-                      >
-                        Cancel
-                      </button>
-                    </div>
                   </div>
                 )}
 
@@ -1484,6 +1448,17 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           </DialogPanel>
         </motion.div>
       )}
+      <DeleteTaskModal
+        key="task-delete-confirmation"
+        isOpen={isOpen && canEdit && showConfirmDelete}
+        task={taskToEdit ?? null}
+        users={users}
+        onClose={() => setShowConfirmDelete(false)}
+        onConfirmDelete={async taskId => {
+          await deleteTask(taskId);
+          onClose();
+        }}
+      />
     </AnimatePresence>
   );
 };

@@ -136,11 +136,11 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
 
   const renderExportItems = (menu: 'mobile' | 'export') => (
     <>
-      <button type="button" role="menuitem" className="menu-item" disabled={workbookStatus === 'preparing'} onClick={() => void exportWorkbook(menu)}>
+      <button type="button" role="menuitem" tabIndex={menu === 'export' ? -1 : undefined} className="menu-item" disabled={workbookStatus === 'preparing'} onClick={() => void exportWorkbook(menu)}>
         <FileSpreadsheet aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <span>Export Excel Report</span>
       </button>
-      <button type="button" role="menuitem" className="menu-item" onClick={() => {
+      <button type="button" role="menuitem" tabIndex={menu === 'export' ? -1 : undefined} className="menu-item" onClick={() => {
         exportWorkspaceJSON(tasks, users);
         closeActionsMenu(menu);
       }}>
@@ -148,7 +148,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
         <span>Export workspace backup (JSON)</span>
       </button>
       {canManageMembers && (
-        <button id={menu === 'export' ? 'export-audit-ndjson-btn' : undefined} type="button" role="menuitem" className="menu-item" onClick={() => {
+        <button id={menu === 'export' ? 'export-audit-ndjson-btn' : undefined} type="button" role="menuitem" tabIndex={menu === 'export' ? -1 : undefined} className="menu-item" onClick={() => {
           downloadAuditLogs();
           closeActionsMenu(menu);
         }}>
@@ -567,15 +567,21 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
             <span>View Analytics</span>
           </button>
 
-          <div className="relative hidden sm:block" ref={exportMenuRef}>
+          <div
+            className="relative hidden sm:block"
+            ref={exportMenuRef}
+            onBlur={event => {
+              if (showExportMenu && !event.currentTarget.contains(event.relatedTarget)) setShowExportMenu(false);
+            }}
+          >
             <button
               id="export-workspace-btn"
               type="button"
               aria-haspopup="menu"
               aria-expanded={showExportMenu}
               aria-controls={showExportMenu ? 'export-workspace-menu' : undefined}
-              onClick={e => {
-                if (!showExportMenu && e.detail === 0) {
+              onClick={() => {
+                if (!showExportMenu) {
                   pendingMenuFocusRef.current = { menu: 'export', target: 'first' };
                 }
                 setShowExportMenu(prev => !prev);
@@ -594,7 +600,14 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                 id="export-workspace-menu"
                 role="menu"
                 aria-label="Export options"
-                onKeyDown={e => handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget)}
+                onKeyDown={event => {
+                  if (event.key === 'Tab' && event.shiftKey) {
+                    event.preventDefault();
+                    closeActionsMenu('export');
+                    return;
+                  }
+                  handleRovingMenuKeyDown(event.nativeEvent, event.currentTarget);
+                }}
                 className="menu-surface absolute right-0 mt-1.5 w-52 rounded-[9px] border border-[var(--border)] p-1 z-20"
               >
                 {renderExportItems('export')}

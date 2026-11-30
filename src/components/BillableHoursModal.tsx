@@ -36,15 +36,20 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
 }) => {
   const [hours, setHours] = useState<number>(0);
   const [minutes, setMinutes] = useState<number>(0);
+  const [resetToZero, setResetToZero] = useState(false);
   const [reason, setReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const hoursInputRef = useRef<HTMLInputElement>(null);
   const initializedTaskRef = useRef<string | null>(null);
   const initialTaskVersionRef = useRef<string | undefined>(undefined);
-  const initialMinutes = useRef(0);
+  const initialDurationMs = useRef(0);
+  const durationMinutes = hours * 60 + minutes;
+  const hasDurationChange = resetToZero
+    ? initialDurationMs.current > 0
+    : durationMinutes !== Math.round(initialDurationMs.current / 60000);
   const { showDiscardConfirm, requestClose, confirmDiscard, resetDiscardConfirm } = useDiscardGuard(
-    isOpen && (hours * 60 + minutes !== initialMinutes.current || Boolean(reason.trim())), isSubmitting, onClose,
+    isOpen && (hasDurationChange || Boolean(reason.trim())), isSubmitting, onClose,
   );
 
   // Derive initial values when task changes or modal opens
@@ -59,10 +64,11 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
     if (isOpen && task) {
       const currentMs = getTaskBillableMs(task);
       const totalMinutes = Math.round(currentMs / 60000);
-      initialMinutes.current = totalMinutes;
+      initialDurationMs.current = currentMs;
       resetDiscardConfirm();
       setHours(Math.floor(totalMinutes / 60));
       setMinutes(totalMinutes % 60);
+      setResetToZero(false);
       setReason('');
       setSaveError(null);
       setIsSubmitting(false);
@@ -79,29 +85,25 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
     return task ? getTaskBillableMs(task) : 0;
   }, [task]);
 
-  const newDurationMs = useMemo(() => {
-    const validHours = Math.max(0, hours || 0);
-    const validMinutes = Math.max(0, Math.min(59, minutes || 0));
-    return (validHours * 60 + validMinutes) * 60 * 1000;
-  }, [hours, minutes]);
-
   const oldFormatted = useMemo(() => formatBillableHours(currentDurationMs), [currentDurationMs]);
 
   // Adjust duration by adding or subtracting minutes
   const applyPresetMinutes = (deltaMinutes: number) => {
-    const currentTotalMin = Math.max(0, (hours || 0) * 60 + (minutes || 0) + deltaMinutes);
+    const currentTotalMin = Math.max(0, durationMinutes + deltaMinutes);
     setHours(Math.floor(currentTotalMin / 60));
     setMinutes(currentTotalMin % 60);
+    setResetToZero(currentTotalMin === 0);
   };
 
   const handleResetToZero = () => {
     setHours(0);
     setMinutes(0);
+    setResetToZero(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!task || isSubmitting) return;
+    if (!task || isSubmitting || !hasDurationChange) return;
     if (initialTaskVersionRef.current && task.updatedAt !== initialTaskVersionRef.current) {
       setSaveError('This task changed while you were editing. Your adjustment is still here. Note it down, then close and reopen the task to review the latest recorded time.');
       return;
@@ -110,7 +112,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
     setSaveError(null);
     setIsSubmitting(true);
     try {
-      await onSave(task.id, newDurationMs, reason.trim() || undefined, initialTaskVersionRef.current ?? null);
+      await onSave(task.id, durationMinutes * 60000, reason.trim() || undefined, initialTaskVersionRef.current ?? null);
       onClose();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save billable duration. Please try again.');
@@ -216,7 +218,10 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                         max="999"
                         step="1"
                         value={hours}
-                        onChange={e => setHours(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                        onChange={e => {
+                          setResetToZero(false);
+                          setHours(Math.max(0, parseInt(e.target.value, 10) || 0));
+                        }}
                         className="field-control text-sm font-semibold tabular-nums"
                         id="billablehoursmodal-field-1"
                       />
@@ -233,7 +238,10 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                         max="59"
                         step="1"
                         value={minutes}
-                        onChange={e => setMinutes(Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0)))}
+                        onChange={e => {
+                          setResetToZero(false);
+                          setMinutes(Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0)));
+                        }}
                         className="field-control text-sm font-semibold tabular-nums"
                       />
                     </div>
@@ -305,7 +313,11 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                     maxLength={200}
                     className="field-control"
                     id="billablehoursmodal-field-2"
+                    aria-describedby="billablehoursmodal-reason-hint"
                   />
+                  <p id="billablehoursmodal-reason-hint" className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                    Saved with a duration change.
+                  </p>
                 </div>
               </div>
 
@@ -321,7 +333,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || !hasDurationChange}
                   className="button-primary"
                 >
                   <Check className="h-3.5 w-3.5" />

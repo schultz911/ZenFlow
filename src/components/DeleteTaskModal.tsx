@@ -1,5 +1,5 @@
 import { DialogPanel } from './ui/DialogPanel';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useId } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Task, User } from '../types';
 import { formatTaskStatus, getTaskAssigneeIds } from '../utils/workload';
@@ -24,6 +24,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
 }) => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const descriptionId = useId();
 
   useEffect(() => setDeleteError(''), [isOpen, task?.id, targetUserId]);
 
@@ -58,17 +59,17 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
             if (e.target === e.currentTarget && !isDeleting) onClose();
           }}
         >
-          <DialogPanel aria-label="Delete task" onClose={onClose} busy={isDeleting}
+          <DialogPanel aria-label="Delete task" aria-describedby={descriptionId} onClose={onClose} busy={isDeleting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="delete-task-modal"
-            className="w-full max-w-md my-auto overflow-hidden"
+            className="w-full max-w-md my-auto flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="dialog-header">
+            <div className="dialog-header shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-8 w-8 items-center justify-center rounded-[7px] bg-red-600/10 text-red-600 dark:text-red-400 border border-red-600/20 shrink-0">
                   <AlertTriangle className="h-4 w-4" />
@@ -89,7 +90,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
             </div>
 
             {/* Task Details Ledger */}
-            <div className="p-5 space-y-3.5">
+            <div className="min-h-0 overflow-y-auto p-5 space-y-3.5">
               <dl className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] divide-y divide-[var(--border-subtle)] text-xs">
                 <div className="px-3 py-2.5">
                   <dt className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -121,18 +122,19 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
                 </div>
               </dl>
 
-              <div className="callout callout-danger">
+              <div id={descriptionId} className="callout callout-danger">
                 {isSharedRemoval
                   ? `Remove ${owner?.name || 'this member'} from this shared task? It will remain active on the other ${assigneeIds.length - 1} assignee(s)' board(s).`
-                  : 'Are you sure you want to delete this task? This action cannot be undone.'}
+                  : 'Deleting this task permanently removes its activity and tracking history. This action cannot be undone.'}
               </div>
               {deleteError && <p role="alert" className="text-xs text-red-600 dark:text-red-400">{deleteError}</p>}
             </div>
 
             {/* Footer Actions */}
-            <div className="dialog-footer">
+            <div className="dialog-footer shrink-0">
               <button
                 type="button"
+                data-autofocus
                 onClick={onClose}
                 disabled={isDeleting}
                 className="button-secondary"

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { ClickupMember, ClickupSpace, ClickupWebhookStatus, Task, User } from '../../src/types';
+import type { AccessRequest, ClickupMember, ClickupSpace, ClickupWebhookStatus, Task, User } from '../../src/types';
 import { applyOptimisticTaskUpdate } from '../../src/domain/taskTransitions';
 import { ClientRejectedError } from '../../src/lib/api';
 import { compareTasksByDeadline, getTaskAssigneeIds } from '../../src/utils/workload';
@@ -40,12 +40,21 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const largerFixture = params.get('fixture') === 'large';
   const stressFixture = params.get('fixture') === 'stress';
   const emptyFixture = params.get('fixture') === 'empty';
+  const correctionFixture = params.get('fixture') === 'audit-corrections';
+  const [accessRequests] = useState<AccessRequest[]>(() => correctionFixture ? Array.from({ length: 8 }, (_, i) => ({
+    id: `request-${i + 1}`,
+    name: `Applicant ${i + 1}`,
+    email: `applicant-${i + 1}@example.com`,
+    status: 'pending',
+    requestedAt: recentStartIso(1),
+  })) : []);
   const [rejectNextBrief, setRejectNextBrief] = useState(params.get('brief') === 'fail-once');
   const [rejectNextAssignment, setRejectNextAssignment] = useState(params.get('assignment') === 'fail-once');
   const [pipelineMoveRejection, setPipelineMoveRejection] = useState(Number(params.get('pipelineMove')));
   const rejectQuickAdd = useRef(params.get('quickAdd') === 'fail-once');
   const rejectReschedule = useRef(params.get('reschedule') === 'fail-once');
   const rejectMove = useRef(params.get('move') === 'fail-once');
+  const rejectDelete = useRef(params.get('delete') === 'fail-once');
   const [users, setUsers] = useState<User[]>(() => largerFixture ? [
     ...fixtureUsers,
     ...Array.from({ length: 12 }, (_, i): User => ({
@@ -83,7 +92,12 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     { ...fixtureTasks[0], id: 't-pipe-unowned', title: 'Brief without cluster', order: 2 },
   ] : params.get('ownership') === 'long-name' ? fixtureTasks.map(task =>
     task.id === 't-pipe-content' ? { ...task, userId: 'u-content', assigneeIds: ['u-content'] } : task
-  ) : fixtureTasks);
+  ) : correctionFixture ? fixtureTasks.map(task => {
+    if (task.id === 't-kiran-3') return { ...task, inProgressDurationMs: 89000 };
+    if (task.id === 't-kiran-2') return { ...task, inProgressDurationMs: 19000 };
+    if (task.id === 't-kiran-1') return { ...task, inProgressDurationMs: 89000, inProgressStartedAt: recentStartIso(0) };
+    return task;
+  }) : fixtureTasks);
   const [activeRoleTab, setActiveRoleTab] = useState<'all' | 'content' | 'design'>('all');
   const [activeBoardId, setActiveBoardId] = useState<string>('all');
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -184,7 +198,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     currentUser: authScenario ? null : currentUser,
     users,
     tasks,
-    accessRequests: [],
+    accessRequests,
     dismissAccessRequest: noopAsync,
     creativeDirectors: params.get('scope') === 'clusters' ? users.filter(user => user.isCreativeDirector) : [fixtureUsers[0]],
     clusterLeads: [],
@@ -335,10 +349,21 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     },
     adjustBillableHours: async (id: string, ms: number) => {
       let result: Task = fixtureTasks[0];
-      setTasks(prev => prev.map(t => (t.id === id ? (result = { ...t, inProgressDurationMs: ms }) : t)));
+      const now = new Date();
+      setTasks(prev => {
+        const next = applyOptimisticTaskUpdate(prev, id, { inProgressDurationMs: ms }, now);
+        result = next.find(task => task.id === id) ?? result;
+        return next;
+      });
       return result;
     },
-    deleteTask: async (id: string) => setTasks(prev => prev.filter(t => t.id !== id)),
+    deleteTask: async (id: string) => {
+      if (rejectDelete.current) {
+        rejectDelete.current = false;
+        throw new Error('Preview delete rejected');
+      }
+      setTasks(prev => prev.filter(t => t.id !== id));
+    },
     removeAssigneeOrDeleteTask: async (id: string) => setTasks(prev => prev.filter(t => t.id !== id)),
     shareTaskWithUser: async (id: string) => fixtureTasks.find(t => t.id === id) || fixtureTasks[0],
     reassignTaskFromUser: async (id: string) => fixtureTasks.find(t => t.id === id) || fixtureTasks[0],

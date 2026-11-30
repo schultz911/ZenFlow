@@ -577,6 +577,7 @@
     grid-row: 1;
     grid-column: 1;
     overflow: auto;
+    scroll-padding-block-start: calc(var(--header-height) + 4px);
     scrollbar-gutter: stable;
   }
 
@@ -621,6 +622,10 @@
   }
 
   .workspace-jump-bar a[aria-current] {
+    text-decoration: underline 2px;
+  }
+
+  .search-team-filter[aria-pressed="true"] {
     text-decoration: underline 2px;
   }
 

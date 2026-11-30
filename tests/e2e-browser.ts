@@ -1087,6 +1087,7 @@ try {
   await import('./ui-polish-regression.mjs');
   await import('./ui-audit-regression.mjs');
   await import('./ui-audit-followup.mjs');
+  await import('./ui-audit-laptop-regression.mjs');
   await import('./ui-audit-actions.mjs');
   await import('./ui-audit-report-regression.mjs');
   await import('./ui-audit-access-regression.mjs');

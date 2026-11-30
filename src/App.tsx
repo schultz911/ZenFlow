@@ -945,10 +945,11 @@ function DashboardContent() {
                       <button
                         key={role}
                         type="button"
+                        aria-pressed={role === activeRoleTab}
                         onClick={() => setActiveRoleTab(role)}
-                        className={`px-2 py-0.5 rounded-[5px] text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
+                        className={`search-team-filter px-2 py-0.5 rounded-[5px] text-[11px] font-semibold tabular-nums transition-colors cursor-pointer ${
                           role === activeRoleTab
-                            ? 'bg-[#1d4ed8] dark:bg-[#3b82f6] text-white'
+                            ? 'bg-[var(--accent)] text-white'
                             : 'bg-[var(--surface-subtle)] text-[var(--text-primary)] hover:bg-[var(--border)] border border-[var(--border)]'
                         }`}
                         style={{ minHeight: 'auto' }}

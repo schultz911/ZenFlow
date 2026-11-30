@@ -77,6 +77,8 @@ export const WipLimitModal: React.FC<WipLimitModalProps> = ({
                   {inProgressTasks.map(t => (
                     <div
                       key={t.id}
+                      role="group"
+                      aria-label={t.title}
                       className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
                     >
                       <div className="min-w-0">
@@ -93,6 +95,7 @@ export const WipLimitModal: React.FC<WipLimitModalProps> = ({
                         {onMoveToTodo && (
                           <button
                             type="button"
+                            aria-label={`To Do: ${t.title}`}
                             onClick={() => {
                               onMoveToTodo(t.id);
                               onClose();
@@ -108,6 +111,7 @@ export const WipLimitModal: React.FC<WipLimitModalProps> = ({
                         {onMoveToDone && (
                           <button
                             type="button"
+                            aria-label={`Sent: ${t.title}`}
                             onClick={() => {
                               onMoveToDone(t.id);
                               onClose();
