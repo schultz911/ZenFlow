@@ -2,7 +2,7 @@ import { MetricHelp, efficiencyHelp, loadHelp, utilizationHelp } from './MetricH
 import { EfficiencyDetail } from './ui/EfficiencyDetail';
 import React, { useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useAuth, useBoardUi, useWorkspace } from '../context/DashboardContext';
-import { handleRovingMenuKeyDown } from '../hooks/useAnchoredPopover';
+import { getRovingMenuItems, handleRovingMenuKeyDown } from '../hooks/useAnchoredPopover';
 import {
   exportWorkspaceJSON,
   quickWorkloadScore,
@@ -85,7 +85,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
             : null;
     if (!container) return;
     pendingMenuFocusRef.current = null;
-    const items = Array.from(container.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'));
+    const items = getRovingMenuItems(container);
     if (items.length > 0) {
       (pending.target === 'last' ? items[items.length - 1] : items[0])?.focus();
     }
@@ -105,7 +105,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
       pendingMenuFocusRef.current = { menu, target };
       setOpen(true);
     } else if (menuEl) {
-      const items = Array.from(menuEl.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])'));
+      const items = getRovingMenuItems(menuEl);
       if (items.length > 0) {
         (target === 'last' ? items[items.length - 1] : items[0])?.focus();
       }
@@ -120,6 +120,12 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
       setShowExportMenu(false);
       document.getElementById('export-workspace-btn')?.focus({ preventScroll: true });
     }
+  };
+
+  const selectBoard = (boardId: string) => {
+    setActiveBoardId(boardId);
+    setIsBoardDropdownOpen(false);
+    document.getElementById('board-selector-btn')?.focus({ preventScroll: true });
   };
 
   const exportWorkbook = async (menu: 'mobile' | 'export') => {
@@ -431,7 +437,13 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
 
         <div className="flex w-auto flex-wrap items-center gap-2">
           {canSwitchBoards && (
-            <div className="relative" ref={boardDropdownRef}>
+            <div
+              className="relative"
+              ref={boardDropdownRef}
+              onBlur={event => {
+                if (isBoardDropdownOpen && !event.currentTarget.contains(event.relatedTarget)) setIsBoardDropdownOpen(false);
+              }}
+            >
               <button
                 id="board-selector-btn"
                 type="button"
@@ -468,11 +480,9 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   {isSuperadmin && (
                     <button
                       type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActiveBoardId('all');
-                        setIsBoardDropdownOpen(false);
-                      }}
+                      role="menuitemradio"
+                      aria-checked={activeBoardId === 'all'}
+                      onClick={() => selectBoard('all')}
                       className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left hover:bg-[var(--surface-subtle)] cursor-pointer ${
                         activeBoardId === 'all'
                           ? 'text-[var(--accent-ink)] font-semibold'
@@ -480,18 +490,16 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                       }`}
                     >
                       <span>All Clusters (Superadmin)</span>
-                      {activeBoardId === 'all' && <Check className="h-3.5 w-3.5 text-[var(--accent-ink)]" />}
+                      {activeBoardId === 'all' && <Check aria-hidden="true" className="h-3.5 w-3.5 text-[var(--accent-ink)]" />}
                     </button>
                   )}
                   {creativeDirectors.map(cd => (
                     <button
                       key={cd.id}
                       type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActiveBoardId(cd.id);
-                        setIsBoardDropdownOpen(false);
-                      }}
+                      role="menuitemradio"
+                      aria-checked={activeBoardId === cd.id}
+                      onClick={() => selectBoard(cd.id)}
                       className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left hover:bg-[var(--surface-subtle)] cursor-pointer ${
                         activeBoardId === cd.id
                           ? 'text-[var(--accent-ink)] font-semibold'
@@ -499,7 +507,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                       }`}
                     >
                       <span className="truncate">{cd.name}&apos;s Team</span>
-                      {activeBoardId === cd.id && <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />}
+                      {activeBoardId === cd.id && <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />}
                     </button>
                   ))}
                 </div>

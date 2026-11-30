@@ -119,7 +119,7 @@ try {
     const phone = await browser.newPage({
       viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
     });
-    await phone.goto(base + '?theme=' + theme);
+    await phone.goto(base + '?fixture=large&theme=' + theme);
     const pool = phone.locator('#free-pool-trigger');
     await pool.tap();
     const members = phone.getByRole('list', { name: 'Free Pool members' });

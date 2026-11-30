@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { useAuth, useBoardUi, useClickUp, useWorkspace } from '../context/DashboardContext';
-import { handleRovingMenuKeyDown } from '../hooks/useAnchoredPopover';
+import { getRovingMenuItems, handleRovingMenuKeyDown } from '../hooks/useAnchoredPopover';
 import {
   Sun,
   Moon,
@@ -53,6 +53,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [dismissError, setDismissError] = useState<string | null>(null);
   const userDropdownRef = useRef<HTMLDivElement>(null);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const pendingMenuFocusRef = useRef<'first' | 'last' | null>(null);
 
@@ -60,9 +61,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
     if (!userDropdownOpen || !pendingMenuFocusRef.current) return;
     const target = pendingMenuFocusRef.current;
     pendingMenuFocusRef.current = null;
-    const items = Array.from(
-      userMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') || []
-    );
+    const items = userMenuRef.current ? getRovingMenuItems(userMenuRef.current) : [];
     if (items.length > 0) {
       (target === 'last' ? items[items.length - 1] : items[0])?.focus();
     }
@@ -73,7 +72,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setUserDropdownOpen(false);
-        document.getElementById('user-profile-menu-button')?.focus();
+        userMenuTriggerRef.current?.focus();
       }
     };
     document.addEventListener('keydown', dismiss);
@@ -220,10 +219,19 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             </button>
 
             {/* User Dropdown / Auth status */}
-            <div className="relative z-30" ref={userDropdownRef}>
+            <div
+              className="relative z-30"
+              ref={userDropdownRef}
+              onBlur={event => {
+                if (userDropdownOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                  setUserDropdownOpen(false);
+                }
+              }}
+            >
               {currentUser ? (
                 <button
                   id="user-profile-menu-button"
+                  ref={userMenuTriggerRef}
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded={userDropdownOpen}
@@ -242,9 +250,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                         pendingMenuFocusRef.current = target;
                         setUserDropdownOpen(true);
                       } else {
-                        const items = Array.from(
-                          userMenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') || []
-                        );
+                        const items = userMenuRef.current ? getRovingMenuItems(userMenuRef.current) : [];
                         if (items.length > 0) {
                           (target === 'last' ? items[items.length - 1] : items[0])?.focus();
                         }
@@ -315,6 +321,12 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   role="menu"
                   aria-label="User menu"
                   onKeyDown={e => {
+                    if (e.key === 'Tab' && e.shiftKey && e.target === getRovingMenuItems(e.currentTarget)[0]) {
+                      e.preventDefault();
+                      setUserDropdownOpen(false);
+                      userMenuTriggerRef.current?.focus({ preventScroll: true });
+                      return;
+                    }
                     handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget);
                   }}
                   className="menu-surface absolute right-0 mt-1.5 max-h-[calc(100dvh-var(--header-height)-0.75rem)] w-72 overflow-y-auto overscroll-y-contain scroll-py-1.5 rounded-[9px] border border-[var(--border)] p-1.5 z-50 text-[var(--text-primary)]"

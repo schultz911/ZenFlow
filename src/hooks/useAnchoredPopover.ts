@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } fro
 export interface PopoverPosition {
   top: number;
   left: number;
+  maxHeight?: number;
 }
 
 interface UseAnchoredPopoverOptions {
@@ -15,6 +16,7 @@ interface UseAnchoredPopoverOptions {
   margin?: number;
   fallbackWidth?: number;
   fallbackHeight?: number;
+  fitHeight?: boolean;
   dismissOnOutOfView?: boolean;
   restoreFocusOnEscape?: boolean;
 }
@@ -33,6 +35,7 @@ export function useAnchoredPopover({
   margin = 10,
   fallbackWidth = 208,
   fallbackHeight = 160,
+  fitHeight = false,
   dismissOnOutOfView = false,
   restoreFocusOnEscape = true,
 }: UseAnchoredPopoverOptions) {
@@ -49,15 +52,24 @@ export function useAnchoredPopover({
 
     const popover = popoverRef.current;
     const width = popover?.offsetWidth || fallbackWidth;
-    const height = popover?.offsetHeight || fallbackHeight;
     const rawLeft = align === 'right' ? rect.right - width : rect.left;
     const left = Math.max(margin, Math.min(rawLeft, window.innerWidth - width - margin));
-    const fitsBelow = rect.bottom + height + margin <= window.innerHeight;
-    const fitsAbove = rect.top >= height + margin;
-    const rawTop = !fitsBelow && fitsAbove ? rect.top - height - gap : rect.bottom + gap;
+    const naturalHeight = fitHeight && popover
+      ? popover.scrollHeight + popover.offsetHeight - popover.clientHeight
+      : popover?.offsetHeight || fallbackHeight;
+    const offset = margin + (fitHeight ? gap : 0);
+    const spaceBelow = window.innerHeight - rect.bottom - offset;
+    const spaceAbove = rect.top - offset;
+    const openAbove = naturalHeight > spaceBelow &&
+      (naturalHeight <= spaceAbove || (fitHeight && spaceAbove > spaceBelow));
+    const maxHeight = fitHeight ? Math.max(0, openAbove ? spaceAbove : spaceBelow) : undefined;
+    const height = Math.min(naturalHeight, maxHeight ?? naturalHeight);
+    const rawTop = openAbove ? rect.top - height - gap : rect.bottom + gap;
     const top = Math.max(margin, Math.min(rawTop, window.innerHeight - height - margin));
-    setPosition(prev => (prev && prev.top === top && prev.left === left ? prev : { top, left }));
-  }, [triggerRef, popoverRef, align, gap, margin, fallbackWidth, fallbackHeight, dismissOnOutOfView, onClose]);
+    setPosition(prev => (prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight
+      ? prev
+      : { top, left, maxHeight }));
+  }, [triggerRef, popoverRef, align, gap, margin, fallbackWidth, fallbackHeight, fitHeight, dismissOnOutOfView, onClose]);
 
   useLayoutEffect(() => {
     if (!isOpen) {
@@ -90,21 +102,30 @@ export function useAnchoredPopover({
         }
       }
     };
+    const handleScroll = (event: Event) => {
+      if (!(event.target instanceof Node) || !popoverRef.current?.contains(event.target)) updatePosition();
+    };
 
     document.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('scroll', handleScroll, true);
 
     return () => {
       document.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('scroll', handleScroll, true);
     };
   }, [isOpen, triggerRef, popoverRef, onClose, restoreFocusOnEscape, updatePosition]);
 
   return { position, updatePosition };
+}
+
+export function getRovingMenuItems(menuElement: HTMLElement) {
+  return Array.from(menuElement.querySelectorAll<HTMLElement>(
+    ':is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([disabled])',
+  )).filter(item => item.getClientRects().length > 0);
 }
 
 /** Shared roving ArrowDown/ArrowUp/Home/End keyboard navigation for ARIA menus. */
@@ -116,9 +137,7 @@ export function handleRovingMenuKeyDown(
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') {
     return false;
   }
-  const items = Array.from(menuElement.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')).filter(
-    el => el.getClientRects().length > 0
-  );
+  const items = getRovingMenuItems(menuElement);
   if (items.length === 0) return false;
   event.preventDefault();
   const currentIndex = items.indexOf(document.activeElement as HTMLElement);

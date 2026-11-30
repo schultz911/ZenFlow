@@ -10,7 +10,7 @@ try {
   await pipeline.getByRole('button', { name: 'Brief without cluster', exact: true }).waitFor();
   assert.equal(await pipeline.getByText('Cluster not set').count(), 1);
   await page.getByRole('button', { name: /All Clusters/ }).click();
-  await page.getByRole('menuitem', { name: "Kiran S's Team" }).click();
+  await page.getByRole('menuitemradio', { name: "Kiran S's Team" }).click();
   await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Content)', exact: true }).waitFor();
   assert.equal(await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Design)', exact: true }).count(), 0);
   assert.equal(await pipeline.getByRole('button', { name: 'Brief without cluster', exact: true }).count(), 0);

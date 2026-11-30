@@ -64,6 +64,8 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
     gap: 6,
     fallbackWidth: 240,
     fallbackHeight: 140,
+    fitHeight: true,
+    dismissOnOutOfView: true,
   });
 
   useEffect(() => {
@@ -364,13 +366,13 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                             aria-label={`Select brief to assign to ${user.name}`}
                             style={
                               pickerPos
-                                ? { top: `${pickerPos.top}px`, left: `${pickerPos.left}px` }
+                                ? { top: pickerPos.top, left: pickerPos.left, maxHeight: pickerPos.maxHeight }
                                 : { top: 0, left: 0, visibility: 'hidden' }
                             }
                             onKeyDown={e => {
                               handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget);
                             }}
-                            className="menu-surface fixed z-50 w-60 rounded-[8px] border border-[var(--border)] p-1 text-[var(--text-primary)]"
+                            className="menu-surface fixed z-50 max-h-[calc(100dvh-20px)] w-60 max-w-[calc(100dvw-20px)] overflow-y-auto overscroll-y-contain scroll-py-1 rounded-[8px] border border-[var(--border)] p-1 text-[var(--text-primary)]"
                           >
                             {matchingBriefs.map(brief => (
                               <button

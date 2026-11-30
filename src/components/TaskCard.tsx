@@ -728,7 +728,6 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                     <input
                       id={`snooze-date-${effectiveUserId || 'u'}-${task.id}`}
                       type="date"
-                      aria-label="Custom deadline date"
                       value={customDateDraft}
                       onChange={e => setCustomDateDraft(e.target.value)}
                       onKeyDown={e => {

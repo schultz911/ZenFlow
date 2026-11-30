@@ -155,6 +155,9 @@ function DashboardContent() {
     message: string;
     undo: () => Promise<void>;
   } | null>(null);
+  const [undoToastHasFocus, setUndoToastHasFocus] = useState(false);
+  const undoToastRef = useRef<HTMLDivElement>(null);
+  const undoToastPreviousFocus = useRef<HTMLElement | null>(null);
 
   // Stable refs for currentUser and users — allow keyboard effect and task modal handler to have empty dep arrays
   const currentUserRef = useRef(currentUser);
@@ -589,10 +592,25 @@ function DashboardContent() {
   }, []);
 
   useEffect(() => {
-    if (!undoToast) return;
-    const timer = setTimeout(() => setUndoToast(null), 6000);
+    if (!undoToast || undoToastHasFocus) return;
+    const timer = setTimeout(() => {
+      if (!undoToastRef.current?.contains(document.activeElement)) {
+        setUndoToast(current => current === undoToast ? null : current);
+      }
+    }, 6000);
     return () => clearTimeout(timer);
-  }, [undoToast]);
+  }, [undoToast, undoToastHasFocus]);
+
+  const dismissUndoToast = () => {
+    if (undoToastRef.current?.contains(document.activeElement)) {
+      undoToastPreviousFocus.current?.focus();
+      if (undoToastRef.current.contains(document.activeElement)) {
+        document.getElementById('task-search-input')?.focus();
+      }
+    }
+    setUndoToastHasFocus(false);
+    setUndoToast(null);
+  };
 
   const handleQuickAddTask = useCallback(
     async (
@@ -1248,10 +1266,19 @@ function DashboardContent() {
           </div>
         )}
         {/* Undo Toast */}
-        {undoToast && !activeDragInfo && (
+        {undoToast && (!activeDragInfo || undoToastHasFocus) && (
           <div
+            ref={undoToastRef}
             role="status"
             aria-live="polite"
+            onFocus={event => {
+              if (event.currentTarget.contains(event.relatedTarget)) return;
+              undoToastPreviousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+              setUndoToastHasFocus(true);
+            }}
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setUndoToastHasFocus(false);
+            }}
             className="free-pool-panel fixed bottom-12 sm:bottom-4 left-4 z-40 flex items-center gap-2.5 rounded-[9px] border border-[var(--border)] bg-[var(--surface-raised)] px-3 py-2 text-xs text-[var(--text-primary)] max-w-[calc(100vw-2rem)] sm:max-w-sm"
           >
             <span className="truncate font-medium">{undoToast.message}</span>
@@ -1259,7 +1286,7 @@ function DashboardContent() {
               type="button"
               onClick={async () => {
                 const action = undoToast;
-                setUndoToast(null);
+                dismissUndoToast();
                 await action.undo().catch(err => {
                   setWorkspaceNotice(err instanceof Error ? err.message : 'Could not undo the last action. Check the task’s current state before trying again.');
                 });
@@ -1273,7 +1300,7 @@ function DashboardContent() {
             <button
               type="button"
               aria-label="Dismiss notification"
-              onClick={() => setUndoToast(null)}
+              onClick={dismissUndoToast}
               className="rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
               style={{ minHeight: 'auto' }}
             >

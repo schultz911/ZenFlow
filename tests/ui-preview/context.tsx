@@ -40,6 +40,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const largerFixture = params.get('fixture') === 'large';
   const stressFixture = params.get('fixture') === 'stress';
   const emptyFixture = params.get('fixture') === 'empty';
+  const freePoolFixture = params.get('fixture') === 'free-pool-briefs';
   const correctionFixture = params.get('fixture') === 'audit-corrections';
   const [accessRequests] = useState<AccessRequest[]>(() => correctionFixture ? Array.from({ length: 8 }, (_, i) => ({
     id: `request-${i + 1}`,
@@ -76,6 +77,14 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       id: `t-stress-${i}`,
       order: i + 2,
       title: i === 999 ? 'Révision کارهای‌نهایی 日本語 🎨' : `Brief ${i + 1}`,
+    })),
+  ] : freePoolFixture ? [
+    ...fixtureTasks,
+    ...Array.from({ length: 29 }, (_, i): Task => ({
+      ...fixtureTasks[1],
+      id: `t-free-pool-${i + 1}`,
+      order: i + 2,
+      title: `Design brief ${i + 1}`,
     })),
   ] : largerFixture ? [
     ...fixtureTasks,
