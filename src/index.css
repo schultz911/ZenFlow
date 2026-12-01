@@ -562,7 +562,7 @@
 
 @media (min-width: 640px) {
   html:has(.workspace-shell) {
-    overflow: hidden;
+    overflow: clip;
     scrollbar-gutter: auto;
   }
 

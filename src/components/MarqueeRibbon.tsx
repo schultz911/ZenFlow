@@ -9,6 +9,7 @@ interface MarqueeRibbonProps {
   activeRoleTab?: RoleFilter;
   activeBoardId?: string;
   onTaskClick: (task: Task) => void;
+  className?: string;
 }
 
 export const MarqueeRibbon: React.FC<MarqueeRibbonProps> = React.memo(({
@@ -17,6 +18,7 @@ export const MarqueeRibbon: React.FC<MarqueeRibbonProps> = React.memo(({
   activeRoleTab = 'all',
   activeBoardId = 'all',
   onTaskClick,
+  className = '',
 }) => {
   const userMap = useMemo(() => new Map(users.map(u => [u.id, u])), [users]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -85,7 +87,7 @@ export const MarqueeRibbon: React.FC<MarqueeRibbonProps> = React.memo(({
   const displayList = shouldScroll ? [...urgentTasks, ...urgentTasks] : urgentTasks;
 
   return (
-    <section aria-label="Urgent deadlines" className="xl:sticky xl:top-[var(--header-height)] z-20 w-full bg-[var(--canvas)]/96 backdrop-blur-md border-b border-[var(--border-subtle)]">
+    <section aria-label="Urgent deadlines" className={`xl:sticky xl:top-[var(--header-height)] z-20 w-full bg-[var(--canvas)]/96 backdrop-blur-md border-b border-[var(--border-subtle)] ${className}`}>
       <div className="marquee-ribbon-layout mx-auto max-w-[1400px] py-1.5 [--ribbon-gutter:1rem] sm:[--ribbon-gutter:1.5rem] lg:[--ribbon-gutter:2rem]">
         <div
           id="due-tasks-marquee-ribbon"

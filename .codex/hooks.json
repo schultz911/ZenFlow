@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Users/kiransaldanha/.agents/skills/continuous-learning-v2/hooks/observe.sh pre",
+            "timeout": 10,
+            "statusMessage": "Recording ZenFlow tool activity"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Users/kiransaldanha/.agents/skills/continuous-learning-v2/hooks/observe.sh post",
+            "timeout": 10,
+            "statusMessage": "Recording ZenFlow tool activity"
+          }
+        ]
+      }
+    ]
+  }
+}

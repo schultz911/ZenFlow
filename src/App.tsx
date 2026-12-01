@@ -14,7 +14,6 @@ import { BillableHoursModal } from './components/BillableHoursModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MarqueeRibbon } from './components/MarqueeRibbon';
 import { EditUserModal } from './components/EditUserModal';
-import { DuplicateTaskModal } from './components/DuplicateTaskModal';
 import { DeleteTaskModal } from './components/DeleteTaskModal';
 import { TeamPipeline } from './components/TeamPipeline';
 import { DisciplineTaskModal } from './components/modals/DisciplineTaskModal';
@@ -23,7 +22,6 @@ import { ContentLinkPromptModal } from './components/ContentLinkPromptModal';
 import { DeadlineDemandModal } from './components/DeadlineDemandModal';
 import { WipLimitModal } from './components/WipLimitModal';
 import { OnboardingChecklist } from './components/OnboardingChecklist';
-import { HelpModal } from './components/HelpModal';
 import { User, Task, TaskStatus } from './types';
 import { getTaskAssigneeIds, groupTasksByAssignee, formatTaskStatus, formatDateOnly, quickWorkloadScore, getDaysRemaining } from './utils/workload';
 import { UserPlus, FileText, Palette, Search, Trash2, AlertTriangle, X, Loader2, RotateCcw, Keyboard } from 'lucide-react';
@@ -32,8 +30,17 @@ import { AnimatePresence } from 'motion/react';
 
 const FirestoreModal = lazy(() => import('./components/FirestoreModal').then(module => ({ default: module.FirestoreModal })));
 const AnalyticsModal = lazy(() => import('./components/AnalyticsModal').then(module => ({ default: module.AnalyticsModal })));
+const DuplicateTaskModal = lazy(() => import('./components/DuplicateTaskModal').then(module => ({ default: module.DuplicateTaskModal })));
+const HelpModal = lazy(() => import('./components/HelpModal').then(module => ({ default: module.HelpModal })));
 
 const EMPTY_TASKS: Task[] = [];
+const getStickyWorkspaceTop = (workspace: HTMLElement) => {
+  const headerBottom = workspace.querySelector('header.app-header')?.getBoundingClientRect().bottom ?? 0;
+  const ribbon = workspace.querySelector<HTMLElement>('[aria-label="Urgent deadlines"]');
+  const ribbonBottom = ribbon && getComputedStyle(ribbon).position === 'sticky' ? ribbon.getBoundingClientRect().bottom : 0;
+  return Math.max(headerBottom, ribbonBottom);
+};
+
 const WORKSPACE_SECTIONS = [
   { id: 'workspace-overview', label: 'Overview' },
   { id: 'workspace-pipeline', label: 'Pipeline' },
@@ -114,12 +121,11 @@ function DashboardContent() {
     const workspace = workspaceScrollRef.current;
     const main = document.getElementById('main-workspace');
     if (!currentUser || !workspace || !main) return;
-    const header = workspace.querySelector('header');
     const updateSection = () => {
       const jump = sectionJump.current;
       if (jump && jump.scrollTop === workspace.scrollTop && document.getElementById(jump.id)) return;
       sectionJump.current = null;
-      const readingLine = (header?.getBoundingClientRect().bottom ?? 0) + 24;
+      const readingLine = getStickyWorkspaceTop(workspace) + 24;
       const section = WORKSPACE_SECTIONS.reduce<string>((active, { id }) => {
         const target = document.getElementById(id);
         return target && target.getBoundingClientRect().top <= readingLine ? id : active;
@@ -203,8 +209,12 @@ function DashboardContent() {
     if (!analyticsMemberJump) return;
     const frame = requestAnimationFrame(() => {
       const lane = document.getElementById(`swimlane-${analyticsMemberJump.memberId}`);
+      const workspace = workspaceScrollRef.current;
       lane?.focus({ preventScroll: true });
-      lane?.parentElement?.scrollIntoView({ block: 'start' });
+      if (lane && workspace) {
+        const target = lane.parentElement ?? lane;
+        workspace.scrollTop += target.getBoundingClientRect().top - getStickyWorkspaceTop(workspace) - 12;
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [analyticsMemberJump]);
@@ -840,8 +850,7 @@ function DashboardContent() {
                   const workspace = workspaceScrollRef.current;
                   if (!target || !workspace) return;
                   event.preventDefault();
-                  const headerBottom = workspace.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-                  workspace.scrollTop += target.getBoundingClientRect().top - headerBottom - 12;
+                  workspace.scrollTop += target.getBoundingClientRect().top - getStickyWorkspaceTop(workspace) - 12;
                   sectionJump.current = { id, scrollTop: workspace.scrollTop };
                   target.focus({ preventScroll: true });
                   setCurrentSection(id);
@@ -864,15 +873,14 @@ function DashboardContent() {
         />
 
         {/* Pinned Marquee Ribbon (renders its own sticky frosted container only when urgent tasks exist) */}
-        <div className={canAssignTask || (!canAssignTask && !canCreatePipelineTask) ? 'hidden sm:block' : ''}>
         <MarqueeRibbon
           tasks={tasks}
           users={users}
           activeRoleTab={activeRoleTab}
           activeBoardId={activeBoardId}
           onTaskClick={handleEditTask}
+          className={canAssignTask || (!canAssignTask && !canCreatePipelineTask) ? 'hidden sm:block' : ''}
         />
-        </div>
 
         {/* Main Workspace Container */}
         <main
@@ -1236,13 +1244,17 @@ function DashboardContent() {
           onClose={() => setEditingUser(null)}
         />
 
-        <DuplicateTaskModal
-          isOpen={Boolean(taskToDuplicate)}
-          task={taskToDuplicate}
-          initialTargetUserId={duplicateTargetUserId}
-          initialTargetStatus={duplicateTargetStatus}
-          onClose={handleCloseDuplicateTask}
-        />
+        {taskToDuplicate && (
+          <Suspense fallback={null}>
+            <DuplicateTaskModal
+              isOpen={Boolean(taskToDuplicate)}
+              task={taskToDuplicate}
+              initialTargetUserId={duplicateTargetUserId}
+              initialTargetStatus={duplicateTargetStatus}
+              onClose={handleCloseDuplicateTask}
+            />
+          </Suspense>
+        )}
 
         <DeleteTaskModal
           isOpen={Boolean(taskToDeleteState)}
@@ -1347,7 +1359,11 @@ function DashboardContent() {
           )}
         </div>
 
-        <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+        {helpOpen && (
+          <Suspense fallback={null}>
+            <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+          </Suspense>
+        )}
 
         {/* Keyboard Shortcuts Reference Modal */}
         <AnimatePresence>

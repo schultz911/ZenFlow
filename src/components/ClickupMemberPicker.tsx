@@ -25,6 +25,8 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
+  const [failedAvatars, setFailedAvatars] = useState<Set<string>>(() => new Set());
+  const markAvatarFailed = (url: string) => setFailedAvatars(prev => prev.has(url) ? prev : new Set(prev).add(url));
   const containerRef = useRef<HTMLDivElement>(null);
   const inputWrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -143,16 +145,18 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
       {selectedMember && !isOpen ? (
         <div className="flex items-center justify-between rounded-[7px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] p-2.5 transition-colors">
           <div className="flex items-center gap-2.5 min-w-0">
-            {selectedMember.profilePicture ? (
+            {selectedMember.profilePicture && !failedAvatars.has(selectedMember.profilePicture) ? (
               <img
                 src={selectedMember.profilePicture}
+                width={28}
+                height={28}
                 alt={selectedMember.username}
+                onError={() => markAvatarFailed(selectedMember.profilePicture!)}
                 className="h-7 w-7 rounded-[6px] object-cover shrink-0 border border-[var(--border)]"
               />
             ) : (
               <div
-                style={{ backgroundColor: selectedMember.color || '#1d4ed8' }}
-                className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[11px] font-bold text-white shrink-0"
+                className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[var(--accent)] text-[11px] font-bold text-white shrink-0"
               >
                 {selectedMember.initials || (selectedMember.username ? selectedMember.username.slice(0, 2).toUpperCase() : '??')}
               </div>
@@ -320,19 +324,19 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        {m.profilePicture ? (
+                        {m.profilePicture && !failedAvatars.has(m.profilePicture) ? (
                           <img
                             src={m.profilePicture}
                             loading="lazy"
                             width={24}
                             height={24}
                             alt={m.username}
+                            onError={() => markAvatarFailed(m.profilePicture!)}
                             className="h-6 w-6 rounded-[5px] object-cover shrink-0"
                           />
                         ) : (
                           <div
-                            style={{ backgroundColor: m.color || '#1d4ed8' }}
-                            className="flex h-6 w-6 items-center justify-center rounded-[5px] text-[11px] font-bold text-white shrink-0"
+                            className="flex h-6 w-6 items-center justify-center rounded-[5px] bg-[var(--accent)] text-[11px] font-bold text-white shrink-0"
                           >
                             {m.initials || (m.username ? m.username.slice(0, 2).toUpperCase() : '??')}
                           </div>

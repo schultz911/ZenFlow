@@ -131,7 +131,7 @@ function PipelineScrollControls({ rowRef, tasks }: { rowRef: React.RefObject<HTM
   </>;
 }
 
-export const TeamPipeline: React.FC<TeamPipelineProps> = ({
+export const TeamPipeline: React.FC<TeamPipelineProps> = React.memo(({
   roleFilter,
   tasks,
   users,
@@ -890,4 +890,4 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = ({
       )}
     </section>
   );
-};
+});
