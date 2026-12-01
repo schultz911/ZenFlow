@@ -6,7 +6,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-4.1.14-06B6D4?logo=tailwindcss)](https://tailwindcss.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-Admin%20Firestore-FFCA28?logo=firebase)](https://firebase.google.com/)
 
-**zenFlow** is a standalone, institutional-grade, real-time workload orchestration platform engineered for high-velocity creative, content, and design agencies. It balances individual cognitive loads, enforces Work-In-Progress (WIP) limits, provides universal cross-board task delegation, and persists all workspace records and compliance audit logs directly to Google Cloud Firestore while maintaining strict zero-trust security and compliance auditability.
+**zenFlow** is a real-time workload management app for creative, content, and design teams. It tracks individual cognitive load, enforces Work-In-Progress (WIP) limits, supports cross-board task delegation, and stores workspace records and compliance audit logs in Google Cloud Firestore.
 
 ---
 
@@ -208,11 +208,14 @@ cp .env.example .env
 <!-- AUTO-GENERATED:ENV -->
 | Variable | Required | Description | Default / Example |
 | :--- | :--- | :--- | :--- |
-| `APP_URL` | No | Public URL where the applet is hosted | `http://localhost:3000` |
+| `APP_URL` | No | Public URL where the app is hosted | `http://localhost:3000` |
 | `PORT` | No | HTTP server port (`server.ts`) | `3000` |
 | `NODE_ENV` | No | Runtime mode (`development` or `production`) | `production` |
-| `FIREBASE_SERVICE_ACCOUNT_KEY` | No | Firebase Admin JSON string, base64 string, or path to `serviceAccountKey.json` | — |
+| `FIREBASE_SERVICE_ACCOUNT_KEY` | No | Firebase Admin JSON string, base64 string, or path to `serviceAccountKey.json` | None |
 | `ZENFLOW_DATA_DIR` | No | Persistent directory for `store.json`, `audit.ndjson`, and webhook registry | `./data` |
+| `ZENFLOW_SECRETS_KEY` | No | AES-256-GCM key for encrypting stored ClickUp PATs at rest | None |
+| `ZENFLOW_SUPERADMIN_EMAIL` | No | Server-side superadmin email override | `kiran.s@zensciences.com` |
+| `VITE_SUPERADMIN_EMAIL` | No | Client-side superadmin email override | `kiran.s@zensciences.com` |
 <!-- /AUTO-GENERATED:ENV -->
 
 ### Running the Development Server
@@ -232,13 +235,15 @@ Visit [http://localhost:3000](http://localhost:3000) in your browser.
 <!-- AUTO-GENERATED:SCRIPTS -->
 | Command | Action |
 | :--- | :--- |
-| `npm run dev` | Runs `tsx server.ts` (development server with Vite middleware). |
+| `npm run dev` | Runs `node --env-file-if-exists=.env --import tsx server.ts` (development server with Vite middleware). |
 | `npm run build` | Runs `vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs`. |
-| `npm run start` | Runs `node dist/server.cjs`. |
+| `npm run start` | Runs `node --env-file-if-exists=.env dist/server.cjs`. |
+| `npm run preview` | Runs `vite preview`. |
+| `npm run clean` | Runs `rm -rf dist server.js`. |
 | `npm run lint` | Runs `tsc --noEmit`. |
 | `npm test` | Runs `node --import tsx --test tests/*.test.ts`. |
 | `npm run test:rules` | Runs `firebase emulators:exec --only firestore --project demo-zenflow "node --import tsx tests/firestore.emulator.ts"`. |
-| `npm run clean` | Runs `rm -rf dist server.js`. |
+| `npm run test:e2e` | Runs `node --import tsx tests/e2e-browser.ts` (Playwright browser suite). |
 <!-- /AUTO-GENERATED:SCRIPTS -->
 
 ---
@@ -296,14 +301,17 @@ The test suite exercises real extracted handlers behind live authorization middl
 # 1. Run all unit and security integration tests
 npm test
 
-# 2. Run Firestore Security Rules emulator tests (requires Java 21)
+# 2. Run Playwright browser end-to-end tests
+npm run test:e2e
+
+# 3. Run Firestore Security Rules emulator tests (requires Java 21)
 npm run test:rules
 
-# 3. Perform static analysis and TypeScript verification
+# 4. Run static analysis and TypeScript checks
 npm run lint
 npx tsc --noEmit --noUnusedLocals --noUnusedParameters
 
-# 4. Run the synthetic audit tail performance benchmark
+# 5. Run the synthetic audit tail performance benchmark
 node --expose-gc --import tsx tests/benchmark-audit.ts
 ```
 
