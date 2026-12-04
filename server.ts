@@ -19,6 +19,15 @@ async function startServer() {
   await repo.init();
   await webhookRegistry.load(repo.getWebhookDb());
 
+  if (process.env.NODE_ENV === 'production') {
+    if (!repo.getFirestoreStatus().connected) {
+      console.warn('[Startup Warning] Firestore is not connected in production; running on local disk fallback (data/store.json).');
+    }
+    if (!process.env.ZENFLOW_SECRETS_KEY?.trim()) {
+      console.warn('[Startup Warning] ZENFLOW_SECRETS_KEY is unset in production; ClickUp PATs will be stored unencrypted at rest.');
+    }
+  }
+
   const clickup = createClickUpService({
     repo,
     webhookRegistry,
@@ -109,6 +118,16 @@ async function startServer() {
 
   process.on('SIGTERM', () => handleShutdown('SIGTERM'));
   process.on('SIGINT', () => handleShutdown('SIGINT'));
+  process.on('uncaughtException', err => {
+    console.error('[Process] Uncaught exception, flushing local state before exit:', err);
+    repo.flushSync();
+    process.exit(1);
+  });
+  process.on('unhandledRejection', reason => {
+    console.error('[Process] Unhandled rejection, flushing local state before exit:', reason);
+    repo.flushSync();
+    process.exit(1);
+  });
 }
 
 startServer();

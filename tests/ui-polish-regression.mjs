@@ -14,7 +14,7 @@ try {
   await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Content)', exact: true }).waitFor();
   assert.equal(await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Design)', exact: true }).count(), 0);
   assert.equal(await pipeline.getByRole('button', { name: 'Brief without cluster', exact: true }).count(), 0);
-  const search = page.getByRole('textbox', { name: /Search tasks, members/ });
+  const search = page.getByRole('searchbox', { name: /Search tasks, members/ });
   await search.fill('Q4 Brand Narrative');
   await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Content)', exact: true }).waitFor();
   assert.equal(await pipeline.getByRole('button', { name: 'Q4 Brand Narrative (Design)', exact: true }).count(), 0);

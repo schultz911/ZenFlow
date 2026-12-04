@@ -1095,11 +1095,4 @@ export function getDeliveryUnits(users: User[], creativeDirectors: User[]): Deli
   return units;
 }
 
-/**
- * Determines which delivery unit a user belongs to.
- */
-export function getUserDeliveryUnit(user: User, deliveryUnits: DeliveryUnitInfo[]): DeliveryUnitInfo | undefined {
-  return deliveryUnits.find(du => du.userIds.includes(user.id));
-}
-
 

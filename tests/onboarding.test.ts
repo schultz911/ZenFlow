@@ -274,7 +274,7 @@ describe('Onboarding & Access Requests', () => {
     }
   });
 
-  it('ignores non-superadmin custom webhook endpoints and serializes concurrent registrations', async () => {
+  it('restricts webhook registration to Superadmin and serializes concurrent registrations', async () => {
     let createdEndpoints: string[] = [];
     const srv = await fixtureServer({
       clickupTransport: async (url, init) => {
@@ -304,6 +304,7 @@ describe('Onboarding & Access Requests', () => {
       await srv.request('/clickup/webhook/wh-test-1', 'root', 'DELETE');
       await srv.request('/users/alice', 'alice', 'PUT', { clickupApiKey: 'pk_alice_test_123' });
       await srv.request('/users/bob', 'root', 'PUT', { clickupApiKey: 'pk_bob_test_456' });
+      await srv.request('/users/root', 'root', 'PUT', { clickupApiKey: 'pk_root_test_789' });
 
       const [resA, resB] = await Promise.all([
         srv.request('/clickup/webhook/register', 'alice', 'POST', {
@@ -314,9 +315,17 @@ describe('Onboarding & Access Requests', () => {
         }),
       ]);
 
-      const statuses = [resA.status, resB.status].sort((a, b) => a - b);
-      assert.deepEqual(statuses, [200, 403]);
-      assert.equal(createdEndpoints.length, 1);
+      assert.equal(resA.status, 403);
+      assert.equal(resB.status, 403);
+      assert.equal(createdEndpoints.length, 0);
+
+      const [rootA, rootB] = await Promise.all([
+        srv.request('/clickup/webhook/register', 'root', 'POST', {}),
+        srv.request('/clickup/webhook/register', 'root', 'POST', {}),
+      ]);
+      assert.equal(rootA.status, 200);
+      assert.equal(rootB.status, 200);
+      assert.equal(createdEndpoints.length, 2);
       assert.equal(createdEndpoints[0], `${srv.url}/api/clickup/webhook`);
 
       const overwrite = await srv.request(

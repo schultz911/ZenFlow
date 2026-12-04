@@ -16,7 +16,6 @@ export function getSuperadminEmail(): string {
 export const SUPERADMIN_EMAIL = getSuperadminEmail();
 
 export const VALID_ROLES = ['content', 'design', 'account_manager', 'administrator'] as const;
-export type ValidRole = (typeof VALID_ROLES)[number];
 
 export interface MemberLike {
   id: string;

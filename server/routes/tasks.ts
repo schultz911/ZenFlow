@@ -276,10 +276,13 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
     const cleanTitle = sanitizeString(body.title);
     if (!cleanTitle) return res.status(400).json({ error: 'Title is required' });
 
+    if (body.userId !== undefined && body.userId !== null && typeof body.userId !== 'string') {
+      return res.status(400).json({ error: 'Invalid userId' });
+    }
     const rawAssigneeIds: string[] = Array.isArray(body.assigneeIds)
-      ? Array.from(new Set(body.assigneeIds.filter((uid: unknown): uid is string => typeof uid === 'string' && Boolean(uid.trim()))))
-      : body.userId
-      ? [String(body.userId)]
+      ? Array.from(new Set(body.assigneeIds.filter((uid: unknown): uid is string => typeof uid === 'string' && Boolean(uid.trim())).map((uid: string) => uid.trim())))
+      : typeof body.userId === 'string' && body.userId.trim()
+      ? [body.userId.trim()]
       : [];
 
     const firstUser = rawAssigneeIds[0] ? store.users.find(u => u.id === rawAssigneeIds[0]) : undefined;
@@ -363,9 +366,6 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
         ? body.attachments.filter((a: unknown): a is string => typeof a === 'string' && Boolean(a.trim())).map((a: string) => sanitizeString(a.trim()))
         : undefined,
       disciplineMetadata: metaCheck.value,
-      parentTaskId: body.parentTaskId ? sanitizeString(body.parentTaskId) : undefined,
-      parentTaskTitle: body.parentTaskTitle ? sanitizeString(body.parentTaskTitle) : undefined,
-      clickupParentTaskId: body.clickupParentTaskId ? sanitizeString(body.clickupParentTaskId) : undefined,
       clickupSpaceId: body.clickupSpaceId ? sanitizeString(body.clickupSpaceId) : undefined,
       clickupSpaceName: body.clickupSpaceName ? sanitizeString(body.clickupSpaceName) : undefined,
       clickupFolderId: body.clickupFolderId ? sanitizeString(body.clickupFolderId) : undefined,
@@ -613,7 +613,7 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
         action,
         from,
         to,
-        actorName: body.actorName ? sanitizeString(body.actorName) : caller?.name,
+        actorName: caller?.name,
         details,
       });
     };
@@ -822,7 +822,9 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
     };
 
     const hasCanonicalParent = Boolean(
-      updatedTask.parentTaskId && !store.tasks.some(t => t.id === updatedTask.parentTaskId)
+      !updatedTask.isSubtask &&
+        updatedTask.parentTaskId &&
+        !store.tasks.some(t => t.id === updatedTask.parentTaskId)
     );
 
     let parentToSave: ParentTask | undefined;
@@ -851,7 +853,7 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
       parentToSave = parent;
 
       for (const sib of store.tasks) {
-        if (sib.id === updatedTask.id || sib.parentTaskId !== updatedTask.parentTaskId) continue;
+        if (sib.id === updatedTask.id || sib.isSubtask || sib.parentTaskId !== updatedTask.parentTaskId) continue;
         snapshotSibling(sib);
         sib.description = nextDescription;
         sib.brandGuidelines = nextBrandGuidelines;
@@ -871,7 +873,7 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
 
     if (body.owningClusterId !== undefined && body.owningClusterId !== currentTask.owningClusterId && hasCanonicalParent) {
       for (const sibling of store.tasks) {
-        if (sibling.id === updatedTask.id || sibling.parentTaskId !== updatedTask.parentTaskId) continue;
+        if (sibling.id === updatedTask.id || sibling.isSubtask || sibling.parentTaskId !== updatedTask.parentTaskId) continue;
         snapshotSibling(sibling);
         sibling.owningClusterId = body.owningClusterId;
         sibling.updatedAt = nowIso;
@@ -881,7 +883,8 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
 
     const linkToPropagate = updatedTask.contentDocLink;
     const syncedDocToOwnTask = Boolean(
-      updatedTask.team === 'content' &&
+      !updatedTask.isSubtask &&
+        updatedTask.team === 'content' &&
         linkToPropagate &&
         (updatedTask.status === 'done' || body.contentDocLink !== undefined)
     );
@@ -890,6 +893,7 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
       const siblings = store.tasks.filter(
         t =>
           t.id !== updatedTask.id &&
+          !t.isSubtask &&
           t.team === 'design' &&
           ((updatedTask.parentTaskId && t.parentTaskId === updatedTask.parentTaskId) ||
             (updatedTask.clickupParentTaskId && t.clickupParentTaskId === updatedTask.clickupParentTaskId))
@@ -995,9 +999,10 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
 
     const removed = store.tasks[taskIndex];
     const shouldDeleteParent = Boolean(
-      removed.parentTaskId &&
+      !removed.isSubtask &&
+        removed.parentTaskId &&
         Array.isArray(store.parentTasks) &&
-        !store.tasks.some(t => t.id !== removed.id && t.parentTaskId === removed.parentTaskId)
+        !store.tasks.some(t => t.id !== removed.id && !t.isSubtask && t.parentTaskId === removed.parentTaskId)
     );
 
     try {
@@ -1176,11 +1181,12 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
       modifiedTasks.push(task);
 
       const before = rollbackSnapshots.get(task)!;
-      if (task.team === 'content' && task.status === 'done' && task.contentDocLink &&
+      if (!task.isSubtask && task.team === 'content' && task.status === 'done' && task.contentDocLink &&
           (before.status !== task.status || before.contentDocLink !== task.contentDocLink)) {
         const siblings = store.tasks.filter(
           t =>
             t.id !== task.id &&
+            !t.isSubtask &&
             t.team === 'design' &&
             ((task.parentTaskId && t.parentTaskId === task.parentTaskId) ||
               (task.clickupParentTaskId && t.clickupParentTaskId === task.clickupParentTaskId))

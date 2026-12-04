@@ -78,7 +78,7 @@ try {
     assert.ok(contrast([fill, plot]) >= 4.5, `${theme}, forced colors ${forcedColors}: chart contrast`);
     await page.keyboard.press('Escape');
     await chart.waitFor({ state: 'detached' });
-    await page.getByRole('textbox', { name: 'Search tasks, members, clients, and projects' }).fill('no such fixture match');
+    await page.getByRole('searchbox', { name: 'Search tasks, members, clients, and projects' }).fill('no such fixture match');
     const selected = page.getByRole('button', { name: 'All (0 matches)', pressed: true });
     await selected.waitFor();
     if (forcedColors === 'active') {

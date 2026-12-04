@@ -2,7 +2,7 @@ import React from 'react';
 import { FileText, Palette } from 'lucide-react';
 import { LinkListInput } from '../ui/LinkListInput';
 
-export const CONTENT_TYPE_PRESETS = [
+const CONTENT_TYPE_PRESETS = [
   'Blog Post',
   'Website Copy',
   'Case Study',
@@ -13,7 +13,7 @@ export const CONTENT_TYPE_PRESETS = [
   'Press Release',
 ];
 
-export const DESIGN_ASSET_PRESETS = [
+const DESIGN_ASSET_PRESETS = [
   'Social Media Banner',
   'Infographic',
   'Presentation Deck',

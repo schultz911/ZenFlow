@@ -367,12 +367,15 @@ try {
     assert.equal(await contentToggle.getAttribute('aria-pressed'), 'true');
     await contentToggle.click();
     if ((await designToggle.getAttribute('aria-pressed')) === 'true') await designToggle.click();
-    assert.equal(await newBriefDialog.locator('button[type="submit"]').isDisabled(), true, '0 selected disciplines must disable submit');
+    await newBriefDialog.locator('button[type="submit"]').click();
+    await newBriefDialog.getByRole('alert').getByText('Select at least one requirement: Content, Design, or both.').waitFor();
     await contentToggle.click();
-    assert.equal(await newBriefDialog.locator('button[type="submit"]').isDisabled(), true, 'A cluster is required');
+    await newBriefDialog.locator('button[type="submit"]').click();
+    await newBriefDialog.getByRole('alert').getByText('Choose a cluster before creating a brief.').waitFor();
     await newBriefDialog.getByLabel(/^Cluster/).selectOption('cd-1');
     await newBriefDialog.getByText('Enter a deliverable title to create this brief.').waitFor();
-    assert.equal(await newBriefDialog.locator('button[type="submit"]').isDisabled(), true);
+    await newBriefDialog.locator('button[type="submit"]').click();
+    await newBriefDialog.getByRole('alert').getByText('Enter a deliverable title.').waitFor();
     await newBriefDialog.locator('#disciplinetaskmodal-field-1').fill('Draft Unsaved Campaign');
     assert.equal(await newBriefDialog.locator('button[type="submit"]').isDisabled(), false);
     await page.locator('.dialog-backdrop').first().click({ position: { x: 10, y: 10 } });
@@ -445,7 +448,7 @@ try {
     const ongoingTitleWidth = await ongoingCard.locator('h5 button').evaluate(el => el.getBoundingClientRect().width);
     assert.ok(ongoingTitleWidth > 120, `Ongoing title should not be crushed (got ${ongoingTitleWidth}px)`);
     await ongoingCard.getByRole('button', { name: /Subtask/i }).click();
-    const dupDialog = page.getByRole('dialog', { name: 'Duplicate task' });
+    const dupDialog = page.getByRole('dialog', { name: 'Create and Assign Subtask' });
     await dupDialog.waitFor({ state: 'visible' });
     assert.equal(await dupDialog.locator('h2').count(), 1, 'DuplicateTaskModal should use h2 heading');
     assert.equal(await dupDialog.locator('h3').count(), 1, 'DuplicateTaskModal should use h3 heading without skipping');
@@ -469,7 +472,7 @@ try {
     await page.keyboard.press('Escape');
     await dupDialog.waitFor({ state: 'detached' });
 
-    // P0: Desktop TaskCard title precedes utility/billable controls in DOM order and billable button is never overlapped
+    // Desktop TaskCard DOM focus order matches visual top-to-bottom order (billable -> actions menu -> title)
     const cardFocusOrder = await page.locator('#task-card-cd-1-t-kiran-2').evaluate(card => {
       const focusables = Array.from(card.querySelectorAll<HTMLElement>('button, a'));
       const titleIdx = focusables.findIndex(el => Boolean(el.closest('h5')));
@@ -477,7 +480,7 @@ try {
       const menuIdx = focusables.findIndex(el => (el.getAttribute('aria-label') || '').startsWith('Actions for'));
       return { titleIdx, billableIdx, menuIdx };
     });
-    assert.ok(cardFocusOrder.titleIdx === 0 && cardFocusOrder.menuIdx > cardFocusOrder.titleIdx && cardFocusOrder.billableIdx > cardFocusOrder.titleIdx, `Card Tab order must start at title: ${JSON.stringify(cardFocusOrder)}`);
+    assert.ok(cardFocusOrder.billableIdx >= 0 && cardFocusOrder.menuIdx > cardFocusOrder.billableIdx && cardFocusOrder.titleIdx > cardFocusOrder.menuIdx, `Card Tab order must follow visual top-to-bottom order: ${JSON.stringify(cardFocusOrder)}`);
 
     // TaskCard single-click opens TaskModal instantaneously (0ms, no double-click inline rename) + Co-assign focus transfer (P1-4, P1-5, P3-3)
     await page.locator('#task-card-cd-1-t-kiran-2 h5 button').click();
@@ -561,9 +564,10 @@ try {
       'TaskCard GripVertical drag handles should be hidden on mobile (<640px)'
     );
     await page.locator('#free-pool-trigger').click();
-    const mobileFreePoolJumpHeight = await page.getByRole('button', { name: /Jump to Mia Designer's swimlane.*0h assigned today/ }).evaluate(el => el.getBoundingClientRect().height);
+    const mobileFreePoolJump = page.getByRole('complementary', { name: 'Free Pool' }).getByRole('button', { name: /^Mia Designer\b/ });
+    const mobileFreePoolJumpHeight = await mobileFreePoolJump.evaluate(el => el.getBoundingClientRect().height);
     assert.ok(mobileFreePoolJumpHeight >= 43.5, `Mobile Free Pool jump action should be >= 44px (got ${mobileFreePoolJumpHeight}px)`);
-    await page.getByRole('button', { name: /Jump to Mia Designer's swimlane.*0h assigned today/ }).focus();
+    await mobileFreePoolJump.focus();
     await page.keyboard.press('Escape');
     await page.getByRole('complementary', { name: 'Free Pool' }).waitFor({ state: 'hidden' });
     const undersizedControls = await page.evaluate(() => {
@@ -603,7 +607,7 @@ try {
     await page.getByRole('button', { name: 'Clear Pipeline filter' }).click();
     assert.equal(await search.inputValue(), 'no brief matches this text');
     await page.getByRole('button', { name: /^Assigned \(/ }).filter({ visible: true }).click();
-    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await page.getByLabel('Team Pipeline').getByRole('button', { name: 'Clear search', exact: true }).click();
     await page.getByRole('button', { name: 'Clear Pipeline filter' }).click();
     await page.locator('#task-search-input').fill('Q4 Brand Narrative');
     await page.getByText(/2 pipeline briefs · 0 assigned tasks/).waitFor();
@@ -780,7 +784,7 @@ try {
     attachErrorListeners(page, 'laptop-board-recovery');
     await page.goto(`${PREVIEW_URL}?pipelineMove=403`, { waitUntil: 'networkidle' });
     const workFilter = page.getByRole('checkbox', { name: 'Members with work' });
-    const search = page.getByRole('textbox', { name: /Search tasks, members/ });
+    const search = page.getByRole('searchbox', { name: /Search tasks, members/ });
     const member = page.locator('#swimlane-u-design');
     await workFilter.check();
     await search.fill('Partner Summit');
@@ -1074,7 +1078,7 @@ try {
     const page = await context.newPage();
     attachErrorListeners(page, 'workspace-boundaries');
     await page.goto(`${PREVIEW_URL}?fixture=stress`);
-    const search = page.getByRole('textbox', { name: /Search tasks, members/ });
+    const search = page.getByRole('searchbox', { name: /Search tasks, members/ });
     for (const term of ['revision', 'كارهای‌نهايي', '日本語', '🎨']) {
       await search.fill(term);
       await page.getByRole('button', { name: 'Révision کارهای‌نهایی 日本語 🎨', exact: true }).waitFor();

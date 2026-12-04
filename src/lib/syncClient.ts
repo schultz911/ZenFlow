@@ -20,7 +20,7 @@ export function loadMutationQueue(): QueuedMutation[] {
   return [];
 }
 
-export function saveMutationQueue(queue: QueuedMutation[]): void {
+function saveMutationQueue(queue: QueuedMutation[]): void {
   try {
     const memberId = getApiMemberId();
     if (!memberId) return;

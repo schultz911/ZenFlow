@@ -57,7 +57,7 @@ try {
   await failed.goto(`${base}?move=fail-once`, { waitUntil: 'networkidle' });
   await failed.locator('#task-card-u-content-t-ava-3').getByRole('button', { name: 'Actions for Product Architecture Blog Series' }).click();
   await failed.getByRole('menuitem', { name: 'Move later' }).click();
-  await failed.getByRole('alert').getByText('Could not reorder the task. Please try again.').waitFor();
+  await failed.getByRole('alert').getByText('Could not reorder the task. Try again.').waitFor();
   await failed.close();
 
   const context = await browser.newContext({ viewport: { width: 768, height: 900 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });

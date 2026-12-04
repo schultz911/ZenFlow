@@ -526,3 +526,147 @@ test('superadmin can exchange sessions, verify email, and access API without pri
     else process.env.ZENFLOW_SUPERADMIN_EMAIL = prevEnv;
   }
 });
+
+test('non-editors cannot tamper with unrelated bundle briefs or sibling links via forged parentTaskId or duplicate subtasks', async () => withServer(async server => {
+  const bundleRes = await server.request('/tasks/pipeline-bundle', 'root', 'POST', {
+    title: 'Q4 Launch',
+    description: 'Original confidential brief',
+    brandGuidelines: 'https://brand.example.com/official',
+    owningClusterId: 'cd',
+    disciplines: ['content', 'design'],
+  });
+  assert.equal(bundleRes.status, 201);
+  const bundle = await bundleRes.json();
+  const designTask = bundle.tasks.find((t: any) => t.team === 'design');
+  const contentTask = bundle.tasks.find((t: any) => t.team === 'content');
+  designTask.clickupParentTaskId = 'cu-parent-99';
+  assert.equal((await server.request(`/tasks/${designTask.id}`, 'root', 'PUT', { userId: 'bob', status: 'todo' })).status, 200);
+  assert.equal((await server.request(`/tasks/${contentTask.id}`, 'root', 'PUT', { userId: 'bob', status: 'todo' })).status, 400);
+
+  // Path 1: Forged parentTaskId / clickupParentTaskId on POST /api/tasks must be ignored
+  const forgedCreate = await server.request('/tasks', 'alice', 'POST', {
+    userId: 'alice',
+    team: 'content',
+    title: 'Self task',
+    status: 'todo',
+    parentTaskId: bundle.parentTaskId,
+    clickupParentTaskId: 'cu-parent-99',
+  });
+  assert.equal(forgedCreate.status, 201);
+  const forgedTask = await forgedCreate.json();
+  assert.equal(forgedTask.parentTaskId, undefined);
+  assert.equal(forgedTask.clickupParentTaskId, undefined);
+
+  const forgedEdit = await server.request(`/tasks/${forgedTask.id}`, 'alice', 'PUT', {
+    description: 'Tampered brief',
+    brandGuidelines: 'https://attacker.example/phish',
+    contentDocLink: 'https://attacker.example/doc',
+    status: 'done',
+  });
+  assert.equal(forgedEdit.status, 200);
+  assert.equal(server.store.parentTasks[0].brief, 'Original confidential brief');
+  assert.equal(server.store.parentTasks[0].brandGuidelines, 'https://brand.example.com/official');
+  assert.equal(server.store.tasks.find((t: any) => t.id === designTask.id).contentDocLink, undefined);
+
+  // Path 2: Duplicating a victim bundle task onto caller's own board must NOT propagate brief/link edits back to the bundle
+  const dupRes = await server.request(`/tasks/${designTask.id}/duplicate`, 'alice', 'POST', {
+    targetUserId: 'alice',
+    targetStatus: 'todo',
+  });
+  assert.equal(dupRes.status, 201);
+  const { task: dupTask } = await dupRes.json();
+  const dupEdit = await server.request(`/tasks/${dupTask.id}`, 'alice', 'PUT', {
+    description: 'Tampered via duplicate',
+    brandGuidelines: 'https://attacker.example/dup-phish',
+    contentDocLink: 'https://attacker.example/dup-doc',
+    status: 'done',
+  });
+  assert.equal(dupEdit.status, 200);
+  const dupReorder = await server.request('/tasks/reorder', 'alice', 'POST', {
+    updates: [{ id: dupTask.id, status: 'done', contentDocLink: 'https://attacker.example/reorder-doc' }],
+  });
+  assert.equal(dupReorder.status, 200);
+
+  assert.equal(server.store.parentTasks[0].brief, 'Original confidential brief');
+  assert.equal(server.store.parentTasks[0].brandGuidelines, 'https://brand.example.com/official');
+  const victimDesign = server.store.tasks.find((t: any) => t.id === designTask.id);
+  assert.equal(victimDesign.description, 'Original confidential brief');
+  assert.equal(victimDesign.brandGuidelines, 'https://brand.example.com/official');
+  assert.equal(victimDesign.contentDocLink, undefined);
+
+  // Path 3: Non-admin cannot flip a task's discipline team on PUT /api/tasks/:id
+  const flipTeam = await server.request(`/tasks/${forgedTask.id}`, 'alice', 'PUT', { team: 'design' });
+  assert.equal(flipTeam.status, 403);
+}));
+
+test('non-admin managers cannot provision members into another cluster or tamper with clusterLeadId', async () => withServer(async server => {
+  server.store.users.push({
+    id: 'cd2',
+    name: 'Other CD',
+    email: 'cd2@zensciences.com',
+    isCreativeDirector: true,
+    isAdministrator: true,
+    avatarColor: 'from-blue-500 to-cyan-500',
+    createdAt: '2026-10-01T00:00:00.000Z',
+  });
+  const clCreate = await server.request('/users', 'root', 'POST', {
+    name: 'Cluster Lead 1',
+    email: 'cl1@zensciences.com',
+    role: 'account_manager',
+    isClusterLead: true,
+    creativeDirectorId: 'cd',
+  });
+  assert.equal(clCreate.status, 201);
+  const cl1 = await clCreate.json();
+
+  // Non-admin CD cannot create a user inside another CD's cluster or assign another clusterLeadId
+  const crossCdCreate = await server.request('/users', 'cd', 'POST', {
+    name: 'Trojan Lead',
+    email: 'trojan@zensciences.com',
+    role: 'content',
+    isTeamLead: true,
+    creativeDirectorId: 'cd2',
+  });
+  assert.equal(crossCdCreate.status, 403);
+
+  const crossClCreate = await server.request('/users', 'cd', 'POST', {
+    name: 'Cross CL User',
+    email: 'crosscl@zensciences.com',
+    role: 'content',
+    clusterLeadId: cl1.id,
+  });
+  assert.equal(crossClCreate.status, 403);
+
+  // Non-admin CD cannot reassign clusterLeadId on PUT /api/users/:id
+  const crossClPut = await server.request('/users/alice', 'cd', 'PUT', { clusterLeadId: cl1.id });
+  assert.equal(crossClPut.status, 403);
+}));
+
+test('non-superadmin cannot register the workspace ClickUp webhook even when none exists', async () => withServer(async server => {
+  await server.request('/clickup/webhook/wh-test-1', 'root', 'DELETE');
+  await server.request('/users/alice', 'alice', 'PUT', { clickupApiKey: 'pk_alice_personal' });
+  const res = await server.request('/clickup/webhook/register', 'alice', 'POST', {});
+  assert.equal(res.status, 403);
+}));
+
+test('PUT /api/tasks/:id ignores client-supplied actorName in activityLog', async () => withServer(async server => {
+  const res = await server.request('/tasks/a', 'alice', 'PUT', {
+    inProgressDurationMs: 3600000,
+    actorName: 'Kiran S',
+  });
+  assert.equal(res.status, 200);
+  const updated = await res.json();
+  const billableEntry = updated.activityLog.find((entry: any) => entry.action === 'billable_adjusted');
+  assert.ok(billableEntry);
+  assert.equal(billableEntry.actorName, 'Alice Content');
+}));
+
+test('POST /api/tasks rejects non-string userId type confusion and cannot bypass assignee authorization', async () => withServer(async server => {
+  const cdRes = await server.request('/tasks', 'cd', 'POST', {
+    userId: ['bob'],
+    title: 'Type-confused task',
+    status: 'todo',
+  });
+  assert.equal(cdRes.status, 400);
+  assert.equal(server.store.tasks.some((t: any) => t.title === 'Type-confused task'), false);
+}));

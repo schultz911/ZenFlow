@@ -51,15 +51,6 @@ export interface ClickupCustomFieldOption {
   orderindex?: number;
 }
 
-export interface ClickupCustomField {
-  id: string;
-  name: string;
-  type: string;
-  type_config?: {
-    options?: ClickupCustomFieldOption[];
-  };
-}
-
 export interface ClickupSpace {
   id: string;
   name: string;

@@ -1164,10 +1164,9 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         await webhookRegistrationInFlight.catch(() => {});
       }
 
-      const existingWebhook = webhookRegistry.latest();
       const callerIsSuperadmin = isSuperadmin(res.locals.caller);
-      if (existingWebhook?.id && !callerIsSuperadmin) {
-        return res.status(403).json({ error: 'ClickUp webhook already registered; only Superadmin can replace it' });
+      if (!callerIsSuperadmin) {
+        return res.status(403).json({ error: 'Only the Superadmin can register ClickUp webhooks' });
       }
       const token = resolveToken(res.locals.caller);
       if (!token) return res.status(400).json({ error: 'ClickUp API token required' });

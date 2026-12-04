@@ -375,6 +375,9 @@ export function createServerApp(deps: ServerAppDeps): Express {
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (repo.purgeNeedsRetry()) {
+      return res.status(503).json({ status: 'degraded', reason: 'purge_pending', time: new Date().toISOString() });
+    }
     res.json({ status: 'ok', time: new Date().toISOString() });
   });
 

@@ -164,6 +164,7 @@ export function createApiSecurity(options: {
       if (routePath.startsWith('/access-requests') && !manager) return denied();
       if (routePath.startsWith('/firestore/') && req.method !== 'GET' && !superadmin) return denied();
       if (routePath.startsWith('/clickup/webhook/') && req.method === 'DELETE' && !superadmin) return denied();
+      if (routePath === '/clickup/webhook/register' && req.method === 'POST' && !superadmin) return denied();
       if ((routePath === '/clickup/spaces' || routePath === '/clickup/lists') && req.method === 'POST' && !manager && !canCreatePipelineTask(caller)) {
         return denied();
       }
@@ -183,9 +184,27 @@ export function createApiSecurity(options: {
         if (!superadmin && !isCallerAdmin && (forbiddenPrivilegeGrant || (existing && (!edit(existing.id) || existing.isCreativeDirector || isAdminMember(existing) || isBusinessLead(existing))))) {
           return denied();
         }
-        if (!superadmin && !isCallerAdmin) delete body.designation;
-        if (!superadmin && !isCallerAdmin && isCallerCD && !body.creativeDirectorId) body.creativeDirectorId = caller.id;
-        if (!superadmin && !isCallerAdmin && isCallerClusterLead && !body.clusterLeadId) body.clusterLeadId = caller.id;
+        if (!superadmin && !isCallerAdmin) {
+          delete body.designation;
+          if (isCallerCD) {
+            if (body.creativeDirectorId !== undefined && body.creativeDirectorId !== '' && body.creativeDirectorId !== caller.id) {
+              return denied();
+            }
+            if (body.clusterLeadId !== undefined && body.clusterLeadId !== '' && body.clusterLeadId !== caller.id) {
+              return denied();
+            }
+            body.creativeDirectorId = caller.id;
+          } else if (isCallerClusterLead) {
+            if (body.clusterLeadId !== undefined && body.clusterLeadId !== '' && body.clusterLeadId !== caller.id) {
+              return denied();
+            }
+            if (body.creativeDirectorId !== undefined && body.creativeDirectorId !== '' && body.creativeDirectorId !== caller.creativeDirectorId) {
+              return denied();
+            }
+            body.clusterLeadId = caller.id;
+            if (caller.creativeDirectorId) body.creativeDirectorId = caller.creativeDirectorId;
+          }
+        }
       }
       const userMatch = routePath.match(/^\/users\/([^/]+)$/);
       if (userMatch && ['PUT', 'DELETE'].includes(req.method)) {
@@ -209,6 +228,7 @@ export function createApiSecurity(options: {
           if (!superadmin && !isCallerAdmin && body.email !== undefined) return denied();
           if (!manager && !onlyClickupSelfFields) return denied();
           if (!superadmin && !isCallerAdmin && body.creativeDirectorId !== undefined && body.creativeDirectorId !== caller.id) return denied();
+          if (!superadmin && !isCallerAdmin && body.clusterLeadId !== undefined && body.clusterLeadId !== caller.id) return denied();
           if (body.clickupApiKey !== undefined && target?.id !== caller.id && !superadmin) return denied();
         }
       }
@@ -239,6 +259,7 @@ export function createApiSecurity(options: {
         }
         if (req.method === 'PUT') {
           if (body.owningClusterId !== undefined && body.owningClusterId !== task?.owningClusterId && !superadmin && !isAdminMember(caller)) return denied();
+          if (body.team !== undefined && task?.team && body.team !== task.team && !superadmin && !isCallerAdmin) return denied();
           const requestedAssignees = extractRequestedAssignees(body);
           const existingAssignees = new Set(getTaskAssigneeIds(task));
           for (const uid of requestedAssignees) {

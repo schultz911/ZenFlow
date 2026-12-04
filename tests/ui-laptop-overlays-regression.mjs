@@ -279,6 +279,6 @@ async function verifyPurgeAtZoomSize() {
   await typed.click();
   await purge.getByRole('textbox', { name: /Type PURGE/ }).fill('PURGE');
   await purge.getByRole('button', { name: 'Confirm Purge' }).click();
-  await purge.getByText('Database purged successfully.').waitFor();
+  await purge.getByText('Database purged.').waitFor();
   await page.close();
 }
