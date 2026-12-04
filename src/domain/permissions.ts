@@ -107,9 +107,6 @@ export const canEdit = (caller: MemberLike | undefined | null, owner: MemberLike
   if (isAccountsMember(caller)) return false;
   if (caller.id === owner.id) return true;
   if (caller.isCreativeDirector && owner.creativeDirectorId === caller.id) return true;
-  if (caller.isClusterLead && (owner.clusterLeadId === caller.id || owner.creativeDirectorId === caller.id)) {
-    return true;
-  }
   if (isTeamLead(caller) || caller.isContentLead || caller.isArtDirector) {
     const hasClusterScope = Boolean(caller.creativeDirectorId || caller.clusterLeadId);
     if (hasClusterScope) {

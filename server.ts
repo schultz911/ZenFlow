@@ -20,11 +20,19 @@ async function startServer() {
   await webhookRegistry.load(repo.getWebhookDb());
 
   if (process.env.NODE_ENV === 'production') {
+    const requireCloud = process.env.ZENFLOW_REQUIRE_CLOUD === '1';
+    const missing: string[] = [];
     if (!repo.getFirestoreStatus().connected) {
+      missing.push('Firestore connection (FIREBASE_SERVICE_ACCOUNT_KEY)');
       console.warn('[Startup Warning] Firestore is not connected in production; running on local disk fallback (data/store.json).');
     }
     if (!process.env.ZENFLOW_SECRETS_KEY?.trim()) {
-      console.warn('[Startup Warning] ZENFLOW_SECRETS_KEY is unset in production; ClickUp PATs will be stored unencrypted at rest.');
+      missing.push('ZENFLOW_SECRETS_KEY');
+      console.warn('[Startup Warning] ZENFLOW_SECRETS_KEY is unset in production; ClickUp PATs and webhook secrets will be stored unencrypted at rest.');
+    }
+    if (requireCloud && missing.length > 0) {
+      console.error(`[Startup Error] ZENFLOW_REQUIRE_CLOUD=1 is set but required production dependencies are missing: ${missing.join(', ')}. Aborting boot.`);
+      process.exit(1);
     }
   }
 

@@ -257,6 +257,9 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                 <div
                   key={user.id}
                   role="listitem"
+                  onFocus={e => {
+                    e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                  }}
                   onDragOver={e => {
                     if (!onAssignBrief) return;
                     e.preventDefault();

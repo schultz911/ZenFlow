@@ -21,7 +21,7 @@ import type { Task } from '../src/types';
 test('permissions: CD and Cluster Lead scopes match server policy and block cross-cluster edits', () => {
   const cd1: MemberLike = { id: 'cd-1', email: 'cd1@zensciences.com', isCreativeDirector: true };
   const cd2: MemberLike = { id: 'cd-2', email: 'cd2@zensciences.com', isCreativeDirector: true };
-  const cl1: MemberLike = { id: 'cl-1', email: 'cl1@zensciences.com', isClusterLead: true, creativeDirectorId: 'cd-1' };
+  const cl1: MemberLike = { id: 'cl-1', email: 'cl1@zensciences.com', role: 'account_manager', isClusterLead: true, creativeDirectorId: 'cd-1' };
   const biz: MemberLike = { id: 'biz', email: 'biz@zensciences.com', isBusinessLead: true };
   const forgedBiz: MemberLike = { id: 'forged', email: 'forged@zensciences.com', designation: 'Business Lead' };
   const acct: MemberLike = { id: 'acct', email: 'acct@zensciences.com', role: 'account_manager' };
@@ -32,8 +32,10 @@ test('permissions: CD and Cluster Lead scopes match server policy and block cros
   assert.equal(canEdit(cd1, alice), true);
   assert.equal(canEdit(cd1, charlie), false);
   assert.equal(canManageUser(cd1, charlie), false);
-  assert.equal(canEdit(cl1, alice), true);
+  assert.equal(canEdit(cl1, alice), false);
   assert.equal(canEdit(cl1, charlie), false);
+  assert.equal(canManageUser(cl1, alice), true);
+  assert.equal(canManageUser(cl1, charlie), false);
   assert.equal(canEdit(biz, charlie), true);
   assert.equal(canEdit(forgedBiz, charlie), false);
   assert.equal(canEdit(acct, alice), false);

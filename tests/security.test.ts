@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fixtureServer, fixtureTask } from './fixtures';
 import { createApiSecurity, getSuperadminEmail, publicMember, SUPERADMIN_EMAIL } from '../server/security';
 import { decryptSecret, encryptSecret } from '../server/crypto';
+import { WebhookRegistry } from '../server/webhooks';
 
 async function withServer(run: (server: Awaited<ReturnType<typeof fixtureServer>>) => Promise<void>) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'zenflow-security-'));
@@ -670,3 +671,53 @@ test('POST /api/tasks rejects non-string userId type confusion and cannot bypass
   assert.equal(cdRes.status, 400);
   assert.equal(server.store.tasks.some((t: any) => t.title === 'Type-confused task'), false);
 }));
+
+test('GET /api/health returns 503 degraded while a database purge retry is pending', async () => withServer(async server => {
+  const origPurgeNeedsRetry = server.repo.purgeNeedsRetry;
+  (server.repo as any).purgeNeedsRetry = () => true;
+  try {
+    const degraded = await server.request('/health', '');
+    assert.equal(degraded.status, 503);
+    const body = await degraded.json();
+    assert.equal(body.status, 'degraded');
+    assert.equal(body.reason, 'purge_pending');
+  } finally {
+    (server.repo as any).purgeNeedsRetry = origPurgeNeedsRetry;
+  }
+  const healthy = await server.request('/health', '');
+  assert.equal(healthy.status, 200);
+}));
+
+test('WebhookRegistry encrypts secrets at rest when ZENFLOW_SECRETS_KEY is set and decrypts on reload', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'zenflow-wh-crypto-'));
+  const prevKey = process.env.ZENFLOW_SECRETS_KEY;
+  process.env.ZENFLOW_SECRETS_KEY = 'unit-test-webhook-encryption-key';
+  try {
+    const file = path.join(directory, 'webhooks.json');
+    let cloudSaved: Record<string, unknown> | undefined;
+    const mockDb = {
+      collection: () => ({
+        doc: () => ({
+          get: async () => ({ data: () => cloudSaved }),
+          set: async (data: Record<string, unknown>) => { cloudSaved = data; },
+        }),
+      }),
+    };
+    const registry = new WebhookRegistry(file);
+    await registry.save({ id: 'wh-enc-1', endpoint: 'https://zenflow.example/api/clickup/webhook', secret: 'super_secret_hmac_key' }, mockDb);
+
+    const diskRaw = await fs.readFile(file, 'utf8');
+    assert.equal(diskRaw.includes('super_secret_hmac_key'), false);
+    assert.match(diskRaw, /enc:v1:/);
+    assert.equal(JSON.stringify(cloudSaved).includes('super_secret_hmac_key'), false);
+    assert.match(JSON.stringify(cloudSaved), /enc:v1:/);
+
+    const reloaded = new WebhookRegistry(file);
+    await reloaded.load(mockDb);
+    assert.equal(reloaded.get('wh-enc-1')?.secret, 'super_secret_hmac_key');
+  } finally {
+    if (prevKey === undefined) delete process.env.ZENFLOW_SECRETS_KEY;
+    else process.env.ZENFLOW_SECRETS_KEY = prevKey;
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});

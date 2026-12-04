@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { decryptSecret, encryptSecret } from './crypto';
 
 export interface WebhookRegistration { id: string; secret: string; endpoint: string }
 
@@ -32,7 +33,10 @@ export class WebhookRegistry {
     const items = [...(Array.isArray(disk) ? disk : []), ...cloud];
     for (const item of items) {
       if (item && typeof item.id === 'string' && typeof item.secret === 'string' && item.secret) {
-        this.registrations.set(item.id, item);
+        const decrypted = decryptSecret(item.secret);
+        if (decrypted) {
+          this.registrations.set(item.id, { ...item, secret: decrypted });
+        }
       }
     }
   }
@@ -63,7 +67,10 @@ export class WebhookRegistry {
   }
 
   private async persist(db?: WebhookDb | null) {
-    const registrations = [...this.registrations.values()];
+    const registrations = [...this.registrations.values()].map(reg => ({
+      ...reg,
+      secret: encryptSecret(reg.secret) ?? '',
+    }));
     // Cloud copy survives redeployment; private local copy supports local-only deployments.
     if (db) await db.collection('server_secrets').doc('clickup_webhooks').set({ registrations });
     await fs.promises.mkdir(path.dirname(this.file), { recursive: true });

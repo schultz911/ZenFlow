@@ -6,6 +6,7 @@
 - **Production smoke test:** `node --import tsx tests/smoke-production.ts`
 - **Build & start locally:** `npm run build && npm start`
 - **Single-replica invariant:** zenFlow keeps workspace state, SSE subscribers, rate limiters, and the write-serialization queue in process memory. Keep `numReplicas: 1` in `railway.json` (never scale horizontally without externalizing shared state and pub/sub).
+- **Strict production boot (`ZENFLOW_REQUIRE_CLOUD=1`):** Set `ZENFLOW_REQUIRE_CLOUD=1` in Railway to abort startup if Firestore fails to connect or `ZENFLOW_SECRETS_KEY` is unset.
 
 ## 2. Cloud Firestore Connectivity & Recovery
 
@@ -47,3 +48,19 @@
 - Requires either a continuous 5-second hold or typing `PURGE` in the confirmation dialog.
 - Preserves the root Superadmin account and emits an immutable audit event (`database_purged`).
 - If a purge fails mid-flight, retry state (`purge-pending` marker) is retained across restarts and `GET /api/health` returns `503` until the purge is retried and completed.
+
+## 6. Environment Variables Reference
+
+<!-- AUTO-GENERATED:start env (source: .env.example) -->
+| Variable | Required | Description |
+| --- | --- | --- |
+| `APP_URL` | No | Public URL where zenFlow is hosted |
+| `PORT` | No | HTTP listen port (default: `3000`) |
+| `NODE_ENV` | No | Runtime mode (`production` in Railway/Docker) |
+| `FIREBASE_SERVICE_ACCOUNT_KEY` | Prod | Firebase Admin service account JSON string, base64, or file path |
+| `ZENFLOW_DATA_DIR` | No | Persistent volume directory for `store.json`, `compliance-audit.jsonl`, `webhooks.json`, and `analytics/` |
+| `ZENFLOW_SECRETS_KEY` | Prod | AES-256-GCM key for encrypting ClickUp PATs and webhook secrets at rest |
+| `ZENFLOW_REQUIRE_CLOUD` | No | Set to `1` in production to fail fast on boot if Firestore or `ZENFLOW_SECRETS_KEY` is missing |
+| `ZENFLOW_SUPERADMIN_EMAIL` | No | Server Superadmin email override (default: `kiran.s@zensciences.com`) |
+| `VITE_SUPERADMIN_EMAIL` | No | Client Superadmin email override matching `ZENFLOW_SUPERADMIN_EMAIL` |
+<!-- AUTO-GENERATED:end env -->

@@ -1,0 +1,17 @@
+Codemap Scan Report — 2026-12-05
+============================================================
+Scan type: Incremental update (diff <= 30%, updated in place)
+Source files scanned: 86 (server.ts, server/, src/, scripts/)
+
+Changes since prior scan:
+  - Modified: src/domain/permissions.ts (193 -> 190 lines; removed unreachable Cluster Lead canEdit branch)
+  - Added docs: GLOSSARY.md, docs/adr/0001-single-replica-in-memory-workspace.md, docs/adr/0002-zenflow-authoritative-clickup-sync.md
+  - Updated codemaps: docs/CODEMAPS/architecture.md (+1 reference line), docs/CODEMAPS/frontend.md (permissions.ts line count)
+  - Unchanged codemaps: docs/CODEMAPS/backend.md, docs/CODEMAPS/data.md, docs/CODEMAPS/dependencies.md
+
+New dependencies detected: none
+Architecture changes: none (Cluster Lead behavior aligned with GLOSSARY.md)
+
+Documentation staleness check (threshold: 90+ days):
+  - No documentation files older than 90 days.
+  - Oldest tracked doc: docs/UI-REFINEMENT.md (last modified 2026-11-01, 34 days old).
