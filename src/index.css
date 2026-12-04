@@ -643,8 +643,7 @@
 .workspace-jump-bar a[aria-current],
 .search-team-filter[aria-pressed="true"],
 .segmented-item[aria-pressed="true"],
-.segmented-item[aria-selected="true"],
-.pipeline-filters button[aria-pressed="true"] {
+.segmented-item[aria-selected="true"] {
   text-decoration: underline 2px;
   text-underline-offset: 3px;
 }

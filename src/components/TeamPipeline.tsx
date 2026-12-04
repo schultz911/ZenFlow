@@ -408,7 +408,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = React.memo(({
         {/* Create Brief, Inline md+ Filter Tabs & Collapse Toggle */}
         <div className="flex items-center gap-2 shrink-0">
           {!isCollapsed && (
-            <div role="group" aria-label="Filter Pipeline briefs" className="pipeline-filters hidden md:flex items-center rounded-[7px] bg-[var(--surface-subtle)] ring-1 ring-inset ring-[var(--border)] text-[11px] font-semibold">
+            <div role="group" aria-label="Filter Pipeline briefs" className="hidden md:flex items-center rounded-[7px] bg-[var(--surface-subtle)] ring-1 ring-inset ring-[var(--border)] text-[11px] font-semibold">
               <button
                 ref={desktopAllFilterRef}
                 type="button"
@@ -506,7 +506,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = React.memo(({
       {!isCollapsed && (
         <div id="team-pipeline-body" className="bg-[var(--surface)]">
           <div className="md:hidden px-3 sm:px-5 pt-2.5 flex items-center justify-between gap-2 flex-wrap">
-            <div role="group" aria-label="Filter Pipeline briefs" className="pipeline-filters flex items-center rounded-[7px] bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)] text-[11px] font-semibold">
+            <div role="group" aria-label="Filter Pipeline briefs" className="flex items-center rounded-[7px] bg-[var(--surface-subtle)] p-0.5 border border-[var(--border)] text-[11px] font-semibold">
               <button
                 ref={compactAllFilterRef}
                 type="button"

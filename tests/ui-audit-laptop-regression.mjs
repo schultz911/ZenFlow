@@ -201,8 +201,13 @@ try {
       return [style.borderColor, style.backgroundColor];
     });
     assert.ok(contrast(fieldColors) >= 3);
-    assert.equal(await page.getByRole('group', { name: 'Filter Pipeline briefs' }).getByRole('button', { pressed: true })
-      .evaluate(element => getComputedStyle(element).textDecorationLine), 'underline');
+    const filters = page.getByRole('group', { name: 'Filter Pipeline briefs' });
+    for (const label of ['All', 'Unassigned', 'Assigned']) {
+      const filter = filters.getByRole('button', { name: new RegExp('^' + label + ' ') });
+      await filter.click();
+      assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+      assert.equal(await filter.evaluate(element => getComputedStyle(element).textDecorationLine), 'none');
+    }
 
     await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
     const board = page.locator('#board-selector-btn');
