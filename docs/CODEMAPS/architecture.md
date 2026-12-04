@@ -1,7 +1,7 @@
 <!-- Generated: 2026-12-05 | Files scanned: 86 | Token estimate: ~520 -->
 # zenFlow System Architecture
 
-Single-repository full-stack TypeScript web application (React 19 SPA + Express 4 API/SSE server) with Firebase Auth, Cloud Firestore (Admin SDK), local JSON fallback, and two-way ClickUp integration.
+Single-repo full-stack TypeScript app (React 19 SPA + Express 4 API/SSE server), Firebase Auth, Cloud Firestore (Admin SDK), local JSON fallback, two-way ClickUp sync.
 
 ## System Topology
 
@@ -29,12 +29,12 @@ WorkspaceRepository (server/store.ts)
 ```
 
 ## Entry Points
-- `server.ts` (142 lines) — boots persistence, webhook registry, Express app, background archive/snapshot timers, Vite dev middleware or static `dist/`, graceful shutdown + crash flush.
-- `server/app.ts` (431 lines) — Express app factory (`createServerApp`), SSE hub (`createSseHub`), auth session/access-request routes, rate limiters.
-- `src/main.tsx` (14 lines) — mounts `ErrorBoundary` → `DashboardProvider` → `ClickUpProvider` → `App`.
+- `server.ts` (142) — boot persistence, webhook registry, Express app, archive/snapshot timers, Vite dev or static `dist/`, shutdown + crash flush.
+- `server/app.ts` (431) — Express factory (`createServerApp`), SSE hub (`createSseHub`), auth/access-request routes, rate limiters.
+- `src/main.tsx` (14) — mount `ErrorBoundary` → `DashboardProvider` → `ClickUpProvider` → `App`.
 
 ## Core Invariants
-- Single-replica process (`railway.json: numReplicas = 1`): in-memory `AppStore`, `mutationTail`, SSE clients, rate limiters, and ClickUp cache live in-process.
-- Direct browser access to Firestore is blocked unconditionally (`firestore.rules`).
-- All mutations serialize through `workspaceWrite` (`repo.runMutation`) and re-run `apiSecurity` inside the lock.
-- Domain vocabulary and architectural decisions live in `GLOSSARY.md` and `docs/adr/` (`0001-single-replica-in-memory-workspace.md`, `0002-zenflow-authoritative-clickup-sync.md`).
+- Single replica (`railway.json: numReplicas = 1`): `AppStore`, `mutationTail`, SSE clients, rate limiters, ClickUp cache live in-process.
+- Direct browser Firestore access denied unconditionally (`firestore.rules`).
+- All mutations serialize via `workspaceWrite` (`repo.runMutation`), re-run `apiSecurity` inside lock.
+- Vocabulary + ADRs: `GLOSSARY.md`, `docs/adr/` (`0001-single-replica-in-memory-workspace.md`, `0002-zenflow-authoritative-clickup-sync.md`).

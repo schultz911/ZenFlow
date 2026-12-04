@@ -2,11 +2,11 @@
 
 ## Prerequisites
 
-- **Node.js:** `>= 22.0.0` (see `package.json` `engines.node`)
-- **Java 21** (optional, required only for `npm run test:rules` with the Firebase Firestore emulator)
-- **Playwright Chromium** (for `npm run test:ui` and `npm run test:e2e`): `npx playwright install chromium`
+- Node.js `>= 22.0.0` (see `package.json` `engines.node`)
+- Java 21 (optional, needed only for `npm run test:rules` with the Firebase Firestore emulator)
+- Playwright Chromium (for `npm run test:ui` and `npm run test:e2e`): `npx playwright install chromium`
 
-## Local Setup
+## Local setup
 
 ```bash
 npm ci
@@ -14,7 +14,7 @@ cp .env.example .env
 npm run dev
 ```
 
-## Available Scripts
+## Available scripts
 
 <!-- AUTO-GENERATED:start scripts (source: package.json) -->
 | Command | Script | Purpose |
@@ -33,7 +33,7 @@ npm run dev
 | `npm run test:rules` | `firebase emulators:exec --only firestore --project demo-zenflow "node --import tsx tests/firestore.emulator.ts"` | Verify `firestore.rules` default-deny enforcement in the Firestore emulator |
 <!-- AUTO-GENERATED:end scripts -->
 
-## Environment Variables
+## Environment variables
 
 <!-- AUTO-GENERATED:start env (source: .env.example) -->
 | Variable | Required | Description | Example |
@@ -49,17 +49,17 @@ npm run dev
 | `VITE_SUPERADMIN_EMAIL` | No | Client-side Superadmin email override matching `ZENFLOW_SUPERADMIN_EMAIL` | `admin@zensciences.com` |
 <!-- AUTO-GENERATED:end env -->
 
-## Code Style & Testing Standards
+## Code style and testing standards
 
-- Follow [AGENTS.md](../AGENTS.md) for architecture, strict TypeScript, accessibility (WCAG 2.2 AA), and security invariants.
-- Domain vocabulary lives in [GLOSSARY.md](../GLOSSARY.md); architectural decisions live in [docs/adr/](adr/0001-single-replica-in-memory-workspace.md); codemaps live in [docs/CODEMAPS/](CODEMAPS/architecture.md).
+- Follow [AGENTS.md](../AGENTS.md) for architecture, strict TypeScript, WCAG 2.2 AA accessibility, and security invariants.
+- Domain vocabulary is in [GLOSSARY.md](../GLOSSARY.md), architectural decisions are in [docs/adr/](adr/0001-single-replica-in-memory-workspace.md), and codemaps are in [docs/CODEMAPS/](CODEMAPS/architecture.md).
 - Keep pure domain rules in `src/domain/` and `src/utils/` with unit tests in `tests/`.
 - Use conventional commit prefixes (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`).
 
-## PR Submission Checklist
+## PR submission checklist
 
 - [ ] `npm run lint && npm run lint:static && npm run typecheck:strict` pass
-- [ ] `npm test` passes (including regression tests for any security/domain change)
+- [ ] `npm test` passes (including regression tests for any security or domain change)
 - [ ] `npm run test:ui` and `npm run test:e2e` pass for UI or interaction changes
 - [ ] `npm run build && node --import tsx tests/smoke-production.ts` pass
 - [ ] No hardcoded secrets, API keys, or service-account JSON committed

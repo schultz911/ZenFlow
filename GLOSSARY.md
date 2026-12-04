@@ -1,19 +1,19 @@
 # zenFlow
 
-Internal agency workload orchestration for ZenSciences, balancing creative capacity, shared campaign intake, and delivery tracking across Content, Design, and Accounts.
+Internal agency workload orchestration for ZenSciences. Tracks creative capacity, shared campaign intake, and delivery across Content, Design, and Accounts.
 
-## Organization & Roles
+## Organization and roles
 
 **Cluster**:
-A delivery unit led by a **Creative Director**, grouping **Specialists** and **Account Managers** who collaborate on shared client work.
+A delivery unit led by a **Creative Director**, grouping **Specialists** and **Account Managers** who work on shared client accounts.
 _Avoid_: Pod, squad, department
 
 **Member**:
-A registered ZenSciences employee with an account in zenFlow, assigned to a **Discipline** or leadership role.
+A registered ZenSciences employee with a zenFlow account, assigned to a **Discipline** or leadership role.
 _Avoid_: User, employee, seat
 
 **Discipline**:
-A functional craft team — Content, Design, or Accounts — that determines which **Deliverables** a **Member** can own or execute.
+A craft team (Content, Design, or Accounts) that determines which **Deliverables** a **Member** can own or execute.
 _Avoid_: Team, role, track
 
 **Creative Director**:
@@ -25,11 +25,11 @@ An executive administrator with workspace-wide authority across all **Clusters**
 _Avoid_: Operations lead, director
 
 **Cluster Lead**:
-An Accounts **Member** who assigns **Deliverables** from the **Pipeline** and provisions **Members** within their **Cluster**, without directly editing specialist **Boards**.
+An Accounts **Member** who assigns **Deliverables** from the **Pipeline** and provisions **Members** in their **Cluster**, without editing specialist **Boards**.
 _Avoid_: Accounts director, delivery manager
 
 **Team Lead**:
-A Content or Design **Member** who coordinates **Deliverables** and **Boards** for peers within their **Cluster**.
+A Content or Design **Member** who coordinates **Deliverables** and **Boards** for peers in their **Cluster**.
 _Avoid_: Pod lead, discipline manager
 
 **Account Manager**:
@@ -44,10 +44,10 @@ _Avoid_: IC, contributor, assignee
 The primary workspace owner with exclusive authority over email changes, account merges, webhook registration, database credentials, and workspace purge.
 _Avoid_: Root, owner
 
-## Work Items & Lifecycle
+## Work items and lifecycle
 
 **Brief**:
-The shared campaign context — title, description, and brand guidelines — owned by a **Cluster** that links one or two discipline **Deliverables** created together in the **Pipeline**.
+The shared campaign context (title, description, and brand guidelines) owned by a **Cluster**, linking one or two discipline **Deliverables** created together in the **Pipeline**.
 _Avoid_: Parent task, campaign ticket, master task
 
 **Deliverable**:
@@ -55,15 +55,15 @@ A Content or Design work item created from a **Brief** or directly on a **Board*
 _Avoid_: Task, ticket, card
 
 **Subtask**:
-An independent work item delegated from a **Deliverable** or **Ongoing Work** onto a teammate's **Board**; it inherits initial context at creation but does not sync edits back to a **Brief**.
+An independent work item delegated from a **Deliverable** or **Ongoing Work** onto a teammate's **Board**. It copies initial context at creation and does not sync edits back to a **Brief**.
 _Avoid_: Duplicated task, child task, copy
 
 **Ongoing Work**:
-Recurring client work on a **Board** with no deadline, **Cognitive Load**, or estimated hours, from which dated **Subtasks** can be spun off.
+Recurring client work on a **Board** with no deadline, **Cognitive Load**, or hour estimate, from which dated **Subtasks** can be spun off.
 _Avoid_: Retainer, BAU, recurring task
 
 **Pipeline**:
-The shared intake queue of unassigned **Deliverables** waiting for leadership to assign them to a **Specialist** matching their **Discipline**.
+The shared intake queue of unassigned **Deliverables** waiting for leadership to assign them to a **Specialist** in the matching **Discipline**.
 _Avoid_: Backlog, intake, triage
 
 **Board**:
@@ -71,13 +71,13 @@ A **Member**'s personal swimlane showing their active **Deliverables**, **Subtas
 _Avoid_: Swimlane, lane, queue
 
 **Sent**:
-The stage marking a **Deliverable** or **Subtask** as delivered for client review — requiring a Content Document link for Content work — before automatic archiving after seven days.
+The stage marking a **Deliverable** or **Subtask** as delivered for client review (requiring a Content Document link for Content work) before automatic archiving after seven days.
 _Avoid_: Done, completed, closed
 
-## Capacity & Metrics
+## Capacity and metrics
 
 **Cognitive Load**:
-A qualitative complexity weight — Low, Medium, or High — assigned to a **Deliverable** or **Subtask** to surface mental strain alongside hour estimates.
+A qualitative complexity weight (Low, Medium, or High) assigned to a **Deliverable** or **Subtask** to show mental strain alongside hour estimates.
 _Avoid_: Effort, story points, t-shirt size
 
 **Free Pool**:
@@ -97,5 +97,5 @@ The ratio of estimated hours to **Billable Hours** across completed work that re
 _Avoid_: Velocity, productivity
 
 **Snapshot**:
-An immutable end-of-day record of workspace **Members** and **Deliverables** captured at 23:59 IST so historical analytics never drift.
+An immutable end-of-day record of workspace **Members** and **Deliverables** captured at 23:59 IST so historical analytics do not drift.
 _Avoid_: Backup, export, report
