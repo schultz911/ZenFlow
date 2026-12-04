@@ -146,7 +146,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
     <>
       <button type="button" role="menuitem" tabIndex={menu === 'export' ? -1 : undefined} className="menu-item" disabled={workbookStatus === 'preparing'} onClick={() => void exportWorkbook(menu)}>
         <FileSpreadsheet aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-        <span>Export Excel Report</span>
+        <span>Export Excel report</span>
       </button>
       <button type="button" role="menuitem" tabIndex={menu === 'export' ? -1 : undefined} className="menu-item" onClick={() => {
         exportWorkspaceJSON(tasks, users);
@@ -403,8 +403,8 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
 
       {/* Compact Toolbar: Search + Team Board + Free Pool + Analytics + Export */}
       <div className="flex items-center justify-between gap-2 sm:gap-2.5 flex-wrap">
-        <div className="relative flex-1 min-w-[200px] sm:flex-none sm:w-80">
-          <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--text-muted)]">
+        <div role="search" aria-label="Workspace search" className="relative flex-1 min-w-[200px] sm:flex-none sm:w-80">
+          <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-[var(--text-muted)]">
             {isSearchPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent-ink)]" />
             ) : (
@@ -415,12 +415,12 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
             id="task-search-input"
             aria-label="Search tasks, members, clients, and projects"
             aria-keyshortcuts={characterShortcutsEnabled ? '/' : undefined}
-            type="text"
+            type="search"
             value={localSearch}
             onChange={e => setLocalSearch(e.target.value)}
-            placeholder="Search tasks, members, clients..."
+            placeholder="Search tasks, members, clients…"
             title="Search tasks, members, clients, and projects"
-            className="mobile-tap-control w-full rounded-[7px] border border-[var(--border)] bg-[var(--surface)] py-1.5 pl-9 pr-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
+            className="mobile-tap-control w-full rounded-[7px] border border-[var(--field-border)] bg-[var(--surface)] py-1.5 ps-9 pe-9 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none transition-colors"
           />
           {localSearch && (
             <button
@@ -430,7 +430,7 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                 setLocalSearch('');
                 onClearSearch();
               }}
-              className="mobile-tap-control absolute inset-y-0 right-0 flex items-center justify-center w-9 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="mobile-tap-control absolute inset-y-0 end-0 flex items-center justify-center w-9 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -473,8 +473,16 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                   id="board-selector-menu"
                   role="menu"
                   aria-label="Select Team Board"
-                  onKeyDown={e => handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget)}
-                  className="menu-surface absolute left-0 mt-1.5 w-56 rounded-[9px] border border-[var(--border)] py-1 z-30"
+                  onKeyDown={event => {
+                    if (event.key === 'Tab' && event.shiftKey) {
+                      event.preventDefault();
+                      setIsBoardDropdownOpen(false);
+                      document.getElementById('board-selector-btn')?.focus({ preventScroll: true });
+                      return;
+                    }
+                    handleRovingMenuKeyDown(event.nativeEvent, event.currentTarget);
+                  }}
+                  className="menu-surface absolute start-0 mt-1.5 w-56 rounded-[9px] border border-[var(--border)] py-1 z-30"
                 >
                   <div className="px-3 py-1.5 text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider border-b border-[var(--border-subtle)]">
                     Select Team Board
@@ -483,9 +491,10 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                     <button
                       type="button"
                       role="menuitemradio"
+                      tabIndex={-1}
                       aria-checked={activeBoardId === 'all'}
                       onClick={() => selectBoard('all')}
-                      className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left hover:bg-[var(--surface-subtle)] cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-start hover:bg-[var(--surface-subtle)] cursor-pointer ${
                         activeBoardId === 'all'
                           ? 'text-[var(--accent-ink)] font-semibold'
                           : 'text-[var(--text-primary)]'
@@ -500,15 +509,16 @@ export const OverviewBar: React.FC<OverviewBarProps> = ({
                       key={cd.id}
                       type="button"
                       role="menuitemradio"
+                      tabIndex={-1}
                       aria-checked={activeBoardId === cd.id}
                       onClick={() => selectBoard(cd.id)}
-                      className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-left hover:bg-[var(--surface-subtle)] cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-3 py-1.5 text-xs text-start hover:bg-[var(--surface-subtle)] cursor-pointer ${
                         activeBoardId === cd.id
                           ? 'text-[var(--accent-ink)] font-semibold'
                           : 'text-[var(--text-primary)]'
                       }`}
                     >
-                      <span className="truncate">{cd.name}&apos;s Team</span>
+                      <span className="min-w-0 wrap-anywhere">{cd.name}&apos;s Team</span>
                       {activeBoardId === cd.id && <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[var(--accent-ink)]" />}
                     </button>
                   ))}

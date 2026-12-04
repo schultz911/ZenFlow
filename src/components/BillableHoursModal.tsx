@@ -40,7 +40,6 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
   const [reason, setReason] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const hoursInputRef = useRef<HTMLInputElement>(null);
   const initializedTaskRef = useRef<string | null>(null);
   const initialTaskVersionRef = useRef<string | undefined>(undefined);
   const initialDurationMs = useRef(0);
@@ -72,12 +71,6 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
       setReason('');
       setSaveError(null);
       setIsSubmitting(false);
-
-      // Focus input on mount
-      const timer = setTimeout(() => {
-        hoursInputRef.current?.select();
-      }, 50);
-      return () => clearTimeout(timer);
     }
   }, [isOpen, task]);
 
@@ -103,7 +96,11 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!task || isSubmitting || !hasDurationChange) return;
+    if (!task || isSubmitting) return;
+    if (!hasDurationChange) {
+      setSaveError('Change the hours or minutes before saving.');
+      return;
+    }
     if (initialTaskVersionRef.current && task.updatedAt !== initialTaskVersionRef.current) {
       setSaveError('This task changed while you were editing. Your adjustment is still here. Note it down, then close and reopen the task to review the latest recorded time.');
       return;
@@ -115,7 +112,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
       await onSave(task.id, durationMinutes * 60000, reason.trim() || undefined, initialTaskVersionRef.current ?? null);
       onClose();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Failed to save billable duration. Please try again.');
+      setSaveError(err instanceof Error ? err.message : 'Failed to save billable duration. Try again.');
       setIsSubmitting(false);
     }
   };
@@ -136,7 +133,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
           <DialogPanel aria-label="Adjust billable hours" onClose={requestClose} busy={isSubmitting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             className="w-full max-w-lg my-auto overflow-hidden"
@@ -212,7 +209,7 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                         <span className="text-[11px] text-[var(--text-muted)]">hrs</span>
                       </div>
                       <input
-                        ref={hoursInputRef}
+                        data-autofocus
                         type="number"
                         min="0"
                         max="999"
@@ -333,11 +330,11 @@ export const BillableHoursModal: React.FC<BillableHoursModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || !hasDurationChange}
+                  disabled={isSubmitting}
                   className="button-primary"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  <span>{isSubmitting ? 'Saving...' : 'Apply Correction'}</span>
+                  <span>{isSubmitting ? 'Saving…' : 'Apply correction'}</span>
                 </button>
               </div>
             </form>

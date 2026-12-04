@@ -2,6 +2,7 @@ import { MetricHelp, efficiencyHelp, utilizationHelp } from './MetricHelp';
 import { EfficiencyDetail } from './ui/EfficiencyDetail';
 import { MetricBar } from './ui/MetricBar';
 import { DialogPanel } from './ui/DialogPanel';
+import { formatCount } from '../utils/format';
 import React, { useState, useMemo, useEffect, useId, useRef } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { useWorkspace } from '../context/DashboardContext';
@@ -40,6 +41,33 @@ import {
   Briefcase,
   ChevronDown,
 } from 'lucide-react';
+
+interface AnalyticsProjectHourRow {
+  project: string;
+  estimatedHours: number;
+  billableHours: number;
+}
+interface AnalyticsClientHourRow {
+  client: string;
+  estimatedHours: number;
+  billableHours: number;
+  topProjects?: AnalyticsProjectHourRow[];
+}
+interface AnalyticsUnitHourRow {
+  du: { id: string; name: string };
+  estimatedHours: number;
+  billableHours: number;
+  topClients?: AnalyticsClientHourRow[];
+}
+interface AnalyticsTaskHourRow {
+  task: Task;
+  estimatedHours: number;
+  billableHours: number;
+}
+interface AnalyticsProjectsAndTasks {
+  projects: AnalyticsProjectHourRow[];
+  tasks: AnalyticsTaskHourRow[];
+}
 
 interface AnalyticsModalProps {
   isOpen: boolean;
@@ -599,7 +627,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
         <DialogPanel aria-label="Workspace analytics" onClose={onClose} busy={false}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
+          exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
           transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
           onClick={e => e.stopPropagation()}
           className="analytics-dialog relative w-full max-w-6xl my-auto flex flex-col overflow-hidden"
@@ -728,7 +756,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     aria-label="Analytics client"
                     value={selectedClientId}
                     onChange={e => setSelectedClientId(e.target.value)}
-                    className="field-control !w-auto !border-[var(--accent)]/50 pr-8 max-w-[180px] truncate cursor-pointer"
+                    className="field-control !w-auto pr-8 max-w-[180px] truncate cursor-pointer"
                   >
                     {uniqueClients.map(c => (
                       <option key={c} value={c}>{c}</option>
@@ -744,7 +772,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     aria-label="Analytics delivery unit"
                     value={selectedDeliveryUnitId}
                     onChange={e => setSelectedDeliveryUnitId(e.target.value)}
-                    className="field-control !w-auto !border-[var(--accent)]/50 pr-8 max-w-[180px] truncate cursor-pointer"
+                    className="field-control !w-auto pr-8 max-w-[180px] truncate cursor-pointer"
                   >
                     {deliveryUnits.map(du => (
                       <option key={du.id} value={du.id}>{du.name}</option>
@@ -760,7 +788,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     aria-label="Analytics project"
                     value={selectedProjectId}
                     onChange={e => setSelectedProjectId(e.target.value)}
-                    className="field-control !w-auto !border-[var(--accent)]/50 pr-8 max-w-[180px] truncate cursor-pointer"
+                    className="field-control !w-auto pr-8 max-w-[180px] truncate cursor-pointer"
                   >
                     {uniqueProjects.map(p => (
                       <option key={p} value={p}>{p}</option>
@@ -776,7 +804,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     aria-label="Analytics member"
                     value={selectedUserId}
                     onChange={e => setSelectedUserId(e.target.value)}
-                    className="field-control !w-auto !border-[var(--accent)]/50 pr-8 max-w-[180px] truncate cursor-pointer"
+                    className="field-control !w-auto pr-8 max-w-[180px] truncate cursor-pointer"
                   >
                     {deliveryMembers.map(u => (
                       <option key={u.id} value={u.id}>{u.name}</option>
@@ -790,7 +818,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
 
           {/* Modal Scrollable Content */}
           <div ref={scrollRef} onScroll={updateScrollCue} role="region" aria-label="Analytics results" tabIndex={0}
-            className="analytics-results min-h-0 flex-1 overflow-y-auto bg-[var(--canvas)] focus-visible:outline-offset-[-2px]">
+            className="analytics-results min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--canvas)] focus-visible:outline-offset-[-2px]">
             <div ref={contentRef} className="p-4 sm:p-5 space-y-4">
             {unavailable ? (
               <div className="ledger-frame p-8 text-center space-y-3">
@@ -920,7 +948,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     {topMetrics.topAccountsList.slice(0, 3).map((acct, index) => (
                       <div key={acct.key} className="text-xs">
                         <div className={`flex justify-between items-end gap-1.5 text-[11px] mb-2 ${index === 0 ? 'min-h-[44px]' : ''}`}>
-                          <span className="font-semibold text-[var(--text-primary)] truncate max-w-[110px]">
+                          <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                             {acct.key}
                           </span>
                           <span className="text-[11px] tabular-nums text-[var(--text-secondary)] shrink-0">
@@ -930,7 +958,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         <div className="metric-track !mt-0">
                           <div
                             className="metric-fill"
-                            style={{ width: `${Math.min(100, (acct.billableHours / topMetrics.topAccountsList[0].billableHours) * 100)}%` }}
+                            style={{ transform: `scaleX(${Math.min(1, acct.billableHours / topMetrics.topAccountsList[0].billableHours)})` }}
                           />
                         </div>
                       </div>
@@ -959,7 +987,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   </h3>
                 </div>
                 <span className="flex shrink-0 items-center gap-2 text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
-                  {underutilizedEmployees.length} member{underutilizedEmployees.length === 1 ? '' : 's'} flagged
+                  {formatCount(underutilizedEmployees.length, 'member')} flagged
                   <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 group-open:rotate-180" />
                 </span>
               </summary>
@@ -1014,7 +1042,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                   onJumpToMember(item.user);
                                 }}
                                 title={`Jump to ${item.user.name}'s swimlane`}
-                                className="text-left text-xs font-semibold text-[var(--accent-ink)] hover:underline wrap-anywhere whitespace-normal block max-w-full cursor-pointer !min-h-0 !py-0 leading-tight"
+                                className="inline-flex min-h-6 items-center text-left text-xs font-semibold text-[var(--accent-ink)] hover:underline wrap-anywhere whitespace-normal max-w-full cursor-pointer leading-tight"
                               >
                                 {item.user.name}
                               </button>
@@ -1023,7 +1051,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                 {item.user.name}
                               </p>
                             )}
-                            <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                            <p className="text-[11px] text-[var(--text-secondary)] min-w-0 wrap-anywhere">
                               {getUserTag(item.user).label}
                             </p>
                           </div>
@@ -1080,7 +1108,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   </h3>
                 </div>
                 <span className="flex shrink-0 items-center gap-2 text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
-                  {lowEfficiencyEmployees.length} member{lowEfficiencyEmployees.length === 1 ? '' : 's'} flagged
+                  {formatCount(lowEfficiencyEmployees.length, 'member')} flagged
                   <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 group-open:rotate-180" />
                 </span>
               </summary>
@@ -1135,7 +1163,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                   onJumpToMember(item.user);
                                 }}
                                 title={`Jump to ${item.user.name}'s swimlane`}
-                                className="text-left text-xs font-semibold text-[var(--accent-ink)] hover:underline wrap-anywhere whitespace-normal block max-w-full cursor-pointer !min-h-0 !py-0 leading-tight"
+                                className="inline-flex min-h-6 items-center text-left text-xs font-semibold text-[var(--accent-ink)] hover:underline wrap-anywhere whitespace-normal max-w-full cursor-pointer leading-tight"
                               >
                                 {item.user.name}
                               </button>
@@ -1144,7 +1172,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                 {item.user.name}
                               </p>
                             )}
-                            <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                            <p className="text-[11px] text-[var(--text-secondary)] min-w-0 wrap-anywhere">
                               {getUserTag(item.user).label}
                             </p>
                           </div>
@@ -1187,19 +1215,19 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 <div className="ledger-band flex items-center justify-between gap-2 px-4 py-2.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <Building2 className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
-                    <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] truncate">
+                    <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] min-w-0 wrap-anywhere">
                       {sections3And4Data.section3Title}
                     </h3>
                   </div>
                   <span className="text-xs font-medium text-[var(--text-muted)] shrink-0">Est / Bill</span>
                 </div>
 
-                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto bg-[var(--surface)]">
+                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto overscroll-contain bg-[var(--surface)]">
                   {sections3And4Data.section3Type === 'all_key_accounts' && (
-                    (sections3And4Data.section3Items as any[]).map(item => (
+                    (sections3And4Data.section3Items as AnalyticsClientHourRow[]).map(item => (
                       <div key={item.client} className="px-4 py-2.5 text-xs hover:bg-[var(--surface-muted)] transition-colors">
                         <div className="flex justify-between items-center gap-2">
-                          <span className="font-semibold text-[var(--text-primary)] truncate">
+                          <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                             {item.client}
                           </span>
                           <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
@@ -1209,7 +1237,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         {item.topProjects && item.topProjects.length > 0 && (
                           <div className="mt-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
                             <span className="font-medium text-[var(--text-muted)]">Projects: </span>
-                            {item.topProjects.slice(0, 3).map((p: any, idx: number) => (
+                            {item.topProjects.slice(0, 3).map((p, idx) => (
                               <span key={p.project}>
                                 {idx > 0 && <span className="text-[var(--text-muted)] mx-1">·</span>}
                                 {p.project} ({formatEstBill(p.estimatedHours, p.billableHours)})
@@ -1222,9 +1250,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   )}
 
                   {sections3And4Data.section3Type === 'delivery_units' && (
-                    (sections3And4Data.section3Items as any[]).map(item => (
+                    (sections3And4Data.section3Items as AnalyticsUnitHourRow[]).map(item => (
                       <div key={item.du.id} className="px-4 py-2.5 text-xs flex justify-between items-center gap-2 hover:bg-[var(--surface-muted)] transition-colors">
-                        <span className="font-semibold text-[var(--text-primary)] truncate">
+                        <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                           {item.du.name}
                         </span>
                         <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
@@ -1235,9 +1263,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   )}
 
                   {sections3And4Data.section3Type === 'clients' && (
-                    (sections3And4Data.section3Items as any[]).map(item => (
+                    (sections3And4Data.section3Items as AnalyticsClientHourRow[]).map(item => (
                       <div key={item.client} className="px-4 py-2.5 text-xs flex justify-between items-center gap-2 hover:bg-[var(--surface-muted)] transition-colors">
-                        <span className="font-semibold text-[var(--text-primary)] truncate">
+                        <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                           {item.client}
                         </span>
                         <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
@@ -1258,19 +1286,19 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                 <div className="ledger-band flex items-center justify-between gap-2 px-4 py-2.5">
                   <div className="flex items-center gap-2 min-w-0">
                     <FolderGit2 className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
-                    <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] truncate">
+                    <h3 className="text-[13px] font-bold tracking-tight text-[var(--text-primary)] min-w-0 wrap-anywhere">
                       {sections3And4Data.section4Title}
                     </h3>
                   </div>
                   <span className="text-xs font-medium text-[var(--text-muted)] shrink-0">Est / Bill</span>
                 </div>
 
-                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto bg-[var(--surface)]">
+                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto overscroll-contain bg-[var(--surface)]">
                   {sections3And4Data.section4Type === 'all_key_units' && (
-                    (sections3And4Data.section4Items as any[]).map(item => (
+                    (sections3And4Data.section4Items as AnalyticsUnitHourRow[]).map(item => (
                       <div key={item.du.id} className="px-4 py-2.5 text-xs hover:bg-[var(--surface-muted)] transition-colors">
                         <div className="flex justify-between items-center gap-2">
-                          <span className="font-semibold text-[var(--text-primary)] truncate">
+                          <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                             {item.du.name}
                           </span>
                           <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
@@ -1280,7 +1308,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                         {item.topClients && item.topClients.length > 0 && (
                           <div className="mt-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
                             <span className="font-medium text-[var(--text-muted)]">Clients: </span>
-                            {item.topClients.slice(0, 2).map((c: any, idx: number) => (
+                            {item.topClients.slice(0, 2).map((c, idx) => (
                               <span key={c.client}>
                                 {idx > 0 && <span className="text-[var(--text-muted)] mx-1">·</span>}
                                 {c.client} ({formatEstBill(c.estimatedHours, c.billableHours)})
@@ -1293,9 +1321,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   )}
 
                   {sections3And4TypeMatchesProjects(sections3And4Data.section4Type) && (
-                    (sections3And4Data.section4Items as any[]).map(item => (
+                    (sections3And4Data.section4Items as AnalyticsProjectHourRow[]).map(item => (
                       <div key={item.project} className="px-4 py-2.5 text-xs flex justify-between items-center gap-2 hover:bg-[var(--surface-muted)] transition-colors">
-                        <span className="font-semibold text-[var(--text-primary)] truncate">
+                        <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                           {item.project}
                         </span>
                         <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
@@ -1306,9 +1334,9 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                   )}
 
                   {sections3And4Data.section4Type === 'delivery_units' && (
-                    (sections3And4Data.section4Items as any[]).map(item => (
+                    (sections3And4Data.section4Items as AnalyticsUnitHourRow[]).map(item => (
                       <div key={item.du.id} className="px-4 py-2.5 text-xs flex justify-between items-center gap-2 hover:bg-[var(--surface-muted)] transition-colors">
-                        <span className="font-semibold text-[var(--text-primary)] truncate">
+                        <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                           {item.du.name}
                         </span>
                         <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">
@@ -1322,18 +1350,18 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     <div className="divide-y divide-[var(--border-subtle)]">
                       <div className="px-4 py-2.5 space-y-1">
                         <span className="metric-label block mb-1.5">Key Projects</span>
-                        {(sections3And4Data.section4Items as any).projects.slice(0, 3).map((p: any) => (
+                        {(sections3And4Data.section4Items as AnalyticsProjectsAndTasks).projects.slice(0, 3).map(p => (
                           <div key={p.project} className="flex justify-between items-center py-0.5 text-xs gap-2">
-                            <span className="truncate text-[var(--text-primary)]">{p.project}</span>
+                            <span className="wrap-anywhere text-[var(--text-primary)]">{p.project}</span>
                             <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">{formatEstBill(p.estimatedHours, p.billableHours)}</span>
                           </div>
                         ))}
                       </div>
                       <div className="px-4 py-2.5 space-y-1">
                         <span className="metric-label block mb-1.5">Key Tasks</span>
-                        {(sections3And4Data.section4Items as any).tasks.slice(0, 4).map((t: any) => (
+                        {(sections3And4Data.section4Items as AnalyticsProjectsAndTasks).tasks.slice(0, 4).map(t => (
                           <div key={t.task.id} className="flex justify-between items-center py-0.5 text-xs gap-2">
-                            <span className="truncate max-w-[240px] text-[var(--text-primary)]">{t.task.title}</span>
+                            <span className="min-w-0 wrap-anywhere text-[var(--text-primary)]">{t.task.title}</span>
                             <span className="font-semibold tabular-nums text-[var(--accent-ink)] shrink-0">{formatEstBill(t.estimatedHours, t.billableHours)}</span>
                           </div>
                         ))}
@@ -1341,7 +1369,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                     </div>
                   )}
 
-                  {(Array.isArray(sections3And4Data.section4Items) ? sections3And4Data.section4Items.length === 0 : ((sections3And4Data.section4Items as any).projects.length === 0 && (sections3And4Data.section4Items as any).tasks.length === 0)) && (
+                  {(Array.isArray(sections3And4Data.section4Items) ? sections3And4Data.section4Items.length === 0 : ((sections3And4Data.section4Items as AnalyticsProjectsAndTasks).projects.length === 0 && (sections3And4Data.section4Items as AnalyticsProjectsAndTasks).tasks.length === 0)) && (
                     <p className="text-xs text-[var(--text-muted)] py-6 text-center">No matching entities found in scope.</p>
                   )}
                 </div>
@@ -1393,7 +1421,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                                   idx < topUnits.length - 1 ? 'sm:border-r' : 'sm:border-r-0'
                                 }`}
                               >
-                                <p className="font-semibold text-[var(--text-primary)] truncate">{item.unit.name}</p>
+                                <p className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">{item.unit.name}</p>
                                 <div className="flex items-baseline gap-1.5 mt-1 tabular-nums">
                                   <span className={`text-base font-bold ${item.avgScore >= 12 ? 'text-red-600 dark:text-red-400' : item.avgScore >= 8 ? 'text-amber-700 dark:text-amber-400' : 'text-[var(--text-primary)]'}`}>
                                     {item.avgScore} points
@@ -1458,7 +1486,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                               <div className={`h-6 w-6 shrink-0 rounded-[5px] flex items-center justify-center text-[11px] font-semibold text-white bg-gradient-to-tr ${item.user.avatarColor || 'from-blue-600 to-indigo-600'}`}>
                                 {item.user.name.charAt(0).toUpperCase()}
                               </div>
-                              <span className="font-semibold text-[var(--text-primary)] truncate">
+                              <span className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">
                                 {item.user.name}
                               </span>
                             </div>
@@ -1480,7 +1508,7 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
                             <div className="pt-2 border-t border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)] space-y-0.5 tabular-nums">
                               {item.topProjects.slice(0, 2).map(p => (
                                 <div key={p.project} className="flex justify-between items-center gap-2">
-                                  <span className="truncate">{p.project}</span>
+                                  <span className="wrap-anywhere">{p.project}</span>
                                   <span className="font-semibold text-[var(--text-primary)] shrink-0">{p.score} points</span>
                                 </div>
                               ))}
@@ -1497,11 +1525,11 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
 
               {/* Mode: Project Tasks */}
               {pressureMetrics.mode === 'project_tasks' && (
-                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto bg-[var(--surface)]">
+                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto overscroll-contain bg-[var(--surface)]">
                   {pressureMetrics.projectTasks?.map(pt => (
                     <div key={pt.task.id} className="flex items-center justify-between px-4 py-2.5 text-xs hover:bg-[var(--surface-muted)] transition-colors">
                       <div className="min-w-0 pr-3">
-                        <p className="font-semibold text-[var(--text-primary)] truncate">{pt.task.title}</p>
+                        <p className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">{pt.task.title}</p>
                         <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                           {pt.assignees.join(', ')} · {formatTaskStatus(pt.task.status)}
                         </p>
@@ -1519,11 +1547,11 @@ export const AnalyticsModal: React.FC<AnalyticsModalProps> = ({ isOpen, onClose,
 
               {/* Mode: User Tasks */}
               {pressureMetrics.mode === 'user_tasks' && (
-                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto bg-[var(--surface)]">
+                <div className="divide-y divide-[var(--border-subtle)] max-h-72 overflow-y-auto overscroll-contain bg-[var(--surface)]">
                   {pressureMetrics.userRankedTasks?.map(ut => (
                     <div key={ut.item.taskId} className="flex items-center justify-between px-4 py-2.5 text-xs hover:bg-[var(--surface-muted)] transition-colors">
                       <div className="min-w-0 pr-3">
-                        <p className="font-semibold text-[var(--text-primary)] truncate">{ut.item.title}</p>
+                        <p className="font-semibold text-[var(--text-primary)] min-w-0 wrap-anywhere">{ut.item.title}</p>
                         <p className="text-[11px] text-[var(--text-secondary)] tabular-nums mt-0.5">
                           {formatTaskStatus(ut.item.status)} · {ut.item.cognitiveLoad} load · Due {ut.item.dueDate || 'None'}
                         </p>

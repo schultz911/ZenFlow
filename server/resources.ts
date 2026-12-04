@@ -15,8 +15,8 @@ export function writeSse(res: { destroyed: boolean; writableEnded: boolean; writ
 // matching the legacy reader. Decode only after reassembling bytes across UTF-8 boundaries.
 export async function readAuditTail<T>(file: string, limit = 100): Promise<T[]> {
   let handle: fs.promises.FileHandle;
-  try { handle = await fs.promises.open(file, 'r'); } catch (error: any) {
-    if (error.code === 'ENOENT') return [];
+  try { handle = await fs.promises.open(file, 'r'); } catch (error: unknown) {
+    if ((error as { code?: string })?.code === 'ENOENT') return [];
     throw error;
   }
   try {

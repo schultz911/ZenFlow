@@ -150,7 +150,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                 src={selectedMember.profilePicture}
                 width={28}
                 height={28}
-                alt={selectedMember.username}
+                alt=""
                 onError={() => markAvatarFailed(selectedMember.profilePicture!)}
                 className="h-7 w-7 rounded-[6px] object-cover shrink-0 border border-[var(--border)]"
               />
@@ -237,7 +237,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                 setActiveIndex(0);
                 setIsOpen(true);
               }}
-              placeholder="Search ClickUp member by name or email..."
+              placeholder="Search ClickUp member by name or email…"
               className="field-control pl-9 pr-8"
             />
             {searchQuery && (
@@ -263,7 +263,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
               role="listbox"
               aria-label="ClickUp workspace members"
               style={dropdownStyle}
-              className="menu-surface rounded-[9px] border border-[var(--border)] p-1.5 overflow-y-auto space-y-0.5 shadow-xl"
+              className="menu-surface rounded-[9px] border border-[var(--border)] p-1.5 overflow-y-auto overscroll-contain space-y-0.5"
             >
               <button
                 id={`${listboxId}-opt-0`}
@@ -294,7 +294,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
               {isLoading ? (
                 <div className="flex items-center justify-center gap-2 py-4 text-xs text-[var(--text-secondary)]">
                   <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-ink)]" />
-                  <span>Loading ClickUp members...</span>
+                  <span>Loading ClickUp members…</span>
                 </div>
               ) : filteredMembers.length === 0 ? (
                 <div className="py-4 text-center text-xs text-[var(--text-secondary)]">
@@ -330,7 +330,7 @@ export const ClickupMemberPicker: React.FC<ClickupMemberPickerProps> = ({
                             loading="lazy"
                             width={24}
                             height={24}
-                            alt={m.username}
+                            alt=""
                             onError={() => markAvatarFailed(m.profilePicture!)}
                             className="h-6 w-6 rounded-[5px] object-cover shrink-0"
                           />

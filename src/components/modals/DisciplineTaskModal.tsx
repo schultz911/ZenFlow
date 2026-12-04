@@ -104,6 +104,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<string | null>(null);
 
   // Selected ClickUp hierarchy objects
   const selectedSpace = useMemo(
@@ -198,6 +199,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
     setBrandAssetsReferences([]);
 
     setSubmitError(null);
+    setInvalidField(null);
   };
 
   const isDirty = isOpen && Boolean(
@@ -342,8 +344,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
         setNewSpaceName('');
         setIsCreatingSpace(false);
       }
-    } catch (err: any) {
-      setClickupActionError(err?.message || 'Failed to create ClickUp space');
+    } catch (err: unknown) {
+      setClickupActionError((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to create ClickUp space');
     } finally {
       setIsSubmittingSpace(false);
     }
@@ -377,8 +379,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
       } else {
         setClickupActionError('Could not create the ClickUp list. Check the connection and try again.');
       }
-    } catch (err: any) {
-      setClickupActionError(err?.message || 'Failed to create ClickUp list');
+    } catch (err: unknown) {
+      setClickupActionError((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to create ClickUp list');
     } finally {
       setIsSubmittingList(false);
     }
@@ -412,42 +414,55 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
   }, [isOpen]);
   useEffect(() => { if (!isOpen) creationId.current = undefined; }, [isOpen]);
 
-  useEffect(() => {
-    if (submitError) {
-      formBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  useLayoutEffect(() => {
+    if (submitError && invalidField) {
+      document.getElementById(invalidField)?.focus();
+    } else if (submitError) {
+      formBodyRef.current?.scrollTo({ top: 0 });
     }
-  }, [submitError]);
+  }, [activeTab, invalidField, submitError]);
+
+  const showFieldError = (field: string, message: string) => {
+    setInvalidField(field);
+    setSubmitError(message);
+    setActiveTab('brief');
+    document.getElementById(field)?.focus();
+  };
+
+  const clearFieldError = (field: string) => {
+    if (invalidField !== field) return;
+    setInvalidField(null);
+    setSubmitError(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
-    if (!title.trim()) {
-      setSubmitError('Deliverable title is required.');
-      document.getElementById('disciplinetaskmodal-field-1')?.focus();
+    if (isSubmitting || !canCreatePipelineTask) return;
+
+    if (selectedDisciplines.length === 0) {
+      showFieldError('brief-requirement-content', 'Select at least one requirement: Content, Design, or both.');
       return;
     }
 
     if (!creativeDirectors.some(user => user.id === owningClusterId)) {
-      setSubmitError('Choose a cluster before creating a brief. An administrator must create a Creative Director cluster if none exists.');
+      showFieldError('brief-owning-cluster', creativeDirectors.length
+        ? 'Choose a cluster before creating a brief.'
+        : 'Ask an administrator to create a Creative Director cluster before creating a brief.');
       return;
     }
 
-    if (!canCreatePipelineTask) {
-      setSubmitError('Only Accounts team members and authorized special roles can create tasks in team pipelines.');
-      return;
-    }
-
-    if (selectedDisciplines.length === 0) {
-      setSubmitError('Select at least one requirement: Content, Design, or both.');
+    if (!title.trim()) {
+      showFieldError('disciplinetaskmodal-field-1', 'Enter a deliverable title.');
       return;
     }
 
     const trimmedBrandGuidelines = brandGuidelines.trim();
     if (trimmedBrandGuidelines && !isValidHttpUrl(trimmedBrandGuidelines)) {
-      setSubmitError('Brand Guidelines must be a valid URL starting with http:// or https://.');
+      showFieldError('disciplinetaskmodal-brand-guidelines', 'Enter a Brand Guidelines URL starting with http:// or https://.');
       return;
     }
 
+    setInvalidField(null);
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -497,8 +512,8 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
 
       onCreated(title.trim());
       closeBrief();
-    } catch (err: any) {
-      const reason = err instanceof Error ? ` ${err.message}` : '';
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? ` ${(err instanceof Error ? err.message : String(err))}` : '';
       setSubmitError(`Couldn’t create brief.${reason} Your details are still here. Try again.`);
     } finally {
       setIsSubmitting(false);
@@ -521,7 +536,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
           busy={isSubmitting}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
+          exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
           transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
           onClick={e => e.stopPropagation()}
           className="relative w-full max-w-2xl max-h-[92vh] my-auto flex flex-col overflow-y-auto"
@@ -560,8 +575,10 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <button
                   type="button"
+                  id="brief-requirement-content"
                   aria-pressed={needsContent}
-                  onClick={() => setNeedsContent(prev => !prev)}
+                  aria-describedby={invalidField === 'brief-requirement-content' ? 'new-brief-error' : undefined}
+                  onClick={() => { setNeedsContent(prev => !prev); clearFieldError('brief-requirement-content'); }}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-[7px] text-xs font-semibold border transition-colors cursor-pointer ${
                     needsContent
                       ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
@@ -571,7 +588,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                   <span
                     className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
                       needsContent
-                        ? 'border-white bg-white text-[#1d4ed8]'
+                        ? 'border-white bg-white text-[var(--accent-ink)]'
                         : 'border-[var(--text-muted)]'
                     }`}
                   >
@@ -584,7 +601,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                 <button
                   type="button"
                   aria-pressed={needsDesign}
-                  onClick={() => setNeedsDesign(prev => !prev)}
+                  onClick={() => { setNeedsDesign(prev => !prev); clearFieldError('brief-requirement-content'); }}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-[7px] text-xs font-semibold border transition-colors cursor-pointer ${
                     needsDesign
                       ? 'bg-[var(--accent)] border-[var(--accent)] text-white'
@@ -594,7 +611,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                   <span
                     className={`flex h-3.5 w-3.5 items-center justify-center rounded-[4px] border ${
                       needsDesign
-                        ? 'border-white bg-white text-[#1d4ed8]'
+                        ? 'border-white bg-white text-[var(--accent-ink)]'
                         : 'border-[var(--text-muted)]'
                     }`}
                   >
@@ -653,24 +670,23 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
           </div>
 
           {/* Scrollable Form Body */}
-          <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-[12rem]">
-            <div ref={formBodyRef} onScroll={updateScrollCue} className="flex-1 overflow-y-auto">
+          <form noValidate onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-[12rem]">
+            <div ref={formBodyRef} onScroll={updateScrollCue} className="flex-1 overflow-y-auto overscroll-contain">
               <div ref={formContentRef} id="brief-tabpanel" role="tabpanel" aria-labelledby={`brief-tab-${activeTab}`} className="p-5 space-y-5">
               {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved brief" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
-              {submitError && (
-                <div role="alert" className="callout callout-danger flex items-start gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                  <span>{submitError}</span>
-                </div>
-              )}
+              <div id="new-brief-error" role="alert" className={submitError ? 'callout callout-danger flex items-start gap-2' : 'sr-only'}>
+                {submitError && <><AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 mt-0.5" /><span>{submitError}</span></>}
+              </div>
 
               {activeTab === 'brief' && (
                 <>
               {/* Shared Section: Task Basics FIRST */}
               <div className="space-y-4">
                 <div>
-                  <label className="field-label" htmlFor="brief-owning-cluster">Cluster <span className="text-red-600">*</span></label>
-                  <select id="brief-owning-cluster" data-autofocus={!defaultOwningCluster ? '' : undefined} className="field-control" required value={owningClusterId} onChange={event => setOwningClusterId(event.target.value)}>
+                  <label className="field-label" htmlFor="brief-owning-cluster">Cluster <span className="text-[var(--danger-ink)]">*</span></label>
+                  <select id="brief-owning-cluster" data-autofocus={!defaultOwningCluster ? '' : undefined} className="field-control" required value={owningClusterId}
+                    aria-invalid={invalidField === 'brief-owning-cluster' || undefined}
+                    aria-describedby={invalidField === 'brief-owning-cluster' ? 'new-brief-error' : undefined} onChange={event => { setOwningClusterId(event.target.value); clearFieldError(event.currentTarget.id); }}>
                     <option value="">{creativeDirectors.length ? 'Select a cluster' : 'No cluster available'}</option>
                     {creativeDirectors.map(user => <option key={user.id} value={user.id}>{user.name}’s Team</option>)}
                   </select>
@@ -685,10 +701,12 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                     type="text"
                     required
                     value={title}
-                    onChange={e => setTitle(e.target.value)}
+                    onChange={event => { setTitle(event.target.value); clearFieldError(event.currentTarget.id); }}
                     placeholder="e.g. Q4 Product Launch Campaign Pack"
                     className="field-control"
                     id="disciplinetaskmodal-field-1"
+                    aria-invalid={invalidField === 'disciplinetaskmodal-field-1' || undefined}
+                    aria-describedby={invalidField === 'disciplinetaskmodal-field-1' ? 'new-brief-error' : undefined}
                   />
                 </div>
 
@@ -705,7 +723,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                     rows={3}
                     value={description}
                     onChange={e => setDescription(e.target.value)}
-                    placeholder="Detailed campaign brief, objectives, audience, messaging, and context..."
+                    placeholder="Detailed campaign brief, objectives, audience, messaging, and context…"
                     className="field-control resize-y"
                     id="disciplinetaskmodal-field-2"
                   />
@@ -723,10 +741,12 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                   <input
                     type="url"
                     value={brandGuidelines}
-                    onChange={e => setBrandGuidelines(e.target.value)}
+                    onChange={event => { setBrandGuidelines(event.target.value); clearFieldError(event.currentTarget.id); }}
                     placeholder="https://... (Brand book, Notion, Google Drive, Figma)"
                     className="field-control"
                     id="disciplinetaskmodal-brand-guidelines"
+                    aria-invalid={invalidField === 'disciplinetaskmodal-brand-guidelines' || undefined}
+                    aria-describedby={invalidField === 'disciplinetaskmodal-brand-guidelines' ? 'new-brief-error' : undefined}
                   />
                 </div>
 
@@ -886,7 +906,7 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                                 disabled={!newSpaceName.trim() || isSubmittingSpace}
                                 className="button-primary shrink-0"
                               >
-                                {isSubmittingSpace ? 'Creating...' : 'Create'}
+                                {isSubmittingSpace ? 'Creating…' : 'Create'}
                               </button>
                               <button
                                 type="button"
@@ -1122,11 +1142,11 @@ export const DisciplineTaskModal: React.FC<DisciplineTaskModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || !canCreatePipelineTask || selectedDisciplines.length === 0 || !owningClusterId || !title.trim()}
+                  disabled={isSubmitting || !canCreatePipelineTask}
                   className="button-primary"
                 >
                   {isSubmitting
-                    ? 'Creating...'
+                    ? 'Creating…'
                     : 'Create Brief'}
                 </button>
               </div>

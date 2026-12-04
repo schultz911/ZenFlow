@@ -116,16 +116,16 @@ export const PipelineMovePromptModal: React.FC<PipelineMovePromptModalProps> = (
             busy={busy}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             className="w-full max-w-md my-auto overflow-hidden"
           >
             <div className="dialog-header">
               <div className="min-w-0">
-                <h3 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
+                <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
                   Assign Pipeline Task
-                </h3>
+                </h2>
                 <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                   {task.title}
                 </p>

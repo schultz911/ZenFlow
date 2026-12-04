@@ -55,7 +55,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
               {this.state.error?.message && (
                 <details className="rounded-[7px] bg-[var(--surface-subtle)] border border-[var(--border)] p-3 text-left text-xs">
-                  <summary className="cursor-pointer font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] select-none">
+                  <summary className="cursor-pointer font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                     Technical details
                   </summary>
                   <div className="mt-2 font-mono text-[11px] break-words space-y-1.5 max-h-40 overflow-y-auto">

@@ -34,8 +34,9 @@ export const SESSION_COOKIE = 'zenflow_identity';
 export interface Identity { email?: string; email_verified?: boolean; exp: number; firebase?: { sign_in_provider?: string } }
 
 // Explicit response fields: future credential fields are private by default.
-export function publicMember(user: any) {
-  const result: Record<string, any> = {};
+export function publicMember(user: unknown): Record<string, unknown> {
+  const source = user && typeof user === 'object' ? (user as Record<string, unknown>) : {};
+  const result: Record<string, unknown> = {};
   for (const key of [
     'id', 'name', 'email', 'role', 'avatarColor', 'createdAt', 'order', 'designation',
     'isCreativeDirector', 'creativeDirectorId',
@@ -43,26 +44,27 @@ export function publicMember(user: any) {
     'isContentLead', 'isArtDirector', 'isContentSpecialist', 'isBrandDesigner', 'clusterLeadId',
     'selectedClickupSpaceId', 'selectedClickupSpaceName', 'clickupUserId', 'clickupUsername',
   ]) {
-    if (user[key] !== undefined) result[key] = user[key];
+    if (source[key] !== undefined) result[key] = source[key];
   }
-  result.clickupConnected = Boolean(user.clickupApiKey || user.clickupConnected);
+  result.clickupConnected = Boolean(source.clickupApiKey || source.clickupConnected);
   return result;
 }
-export function redactPayload(value: any): any {
+export function redactPayload(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactPayload);
   if (!value || typeof value !== 'object') return value;
+  const obj = value as Record<string, unknown>;
   if (
-    typeof value.id === 'string' &&
-    typeof value.email === 'string' &&
-    typeof value.requestedAt !== 'string' &&
-    (typeof value.role === 'string' || value.role === undefined)
+    typeof obj.id === 'string' &&
+    typeof obj.email === 'string' &&
+    typeof obj.requestedAt !== 'string' &&
+    (typeof obj.role === 'string' || obj.role === undefined)
   ) {
-    return publicMember(value);
+    return publicMember(obj);
   }
   // Task fields are explicitly constructed by handlers and contain no credentials.
-  if ((typeof value.userId === 'string' || value.userId === undefined || value.userId === null) && typeof value.title === 'string' &&
-    !['secret', 'private_key', 'clickupApiKey'].some(key => key in value)) return value;
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !['secret', 'private_key', 'clickupApiKey'].includes(key))
+  if ((typeof obj.userId === 'string' || obj.userId === undefined || obj.userId === null) && typeof obj.title === 'string' &&
+    !['secret', 'private_key', 'clickupApiKey'].some(key => key in obj)) return obj;
+  return Object.fromEntries(Object.entries(obj).filter(([key]) => !['secret', 'private_key', 'clickupApiKey'].includes(key))
     .map(([key, item]) => [key, redactPayload(item)]));
 }
 export function validSignature(raw: Buffer | undefined, signature: unknown, secret: string | undefined): boolean {
@@ -242,7 +244,7 @@ export function createApiSecurity(options: {
           for (const uid of requestedAssignees) {
             if (isCallerCD || isCallerAdmin || isCallerClusterLead) {
               const targetUser = store.users.find(u => u.id === uid);
-              const taskTeam = (task as any)?.team || (task?.userId && store.users.find(u => u.id === task.userId)?.role);
+              const taskTeam = task?.team || (task?.userId && store.users.find(u => u.id === task.userId)?.role);
               if (!canAssignToDiscipline(taskTeam, targetUser)) {
                 return res.status(400).json({ error: `Cannot assign task to a user of a different discipline (${targetUser?.role} != ${taskTeam})` });
               }
@@ -266,7 +268,7 @@ export function createApiSecurity(options: {
           for (const uid of requestedAssignees) {
             if (isCallerCD || isCallerAdmin || isCallerClusterLead) {
               const targetUser = store.users.find(u => u.id === uid);
-              const taskTeam = (task as any)?.team || (task?.userId && store.users.find(u => u.id === task.userId)?.role);
+              const taskTeam = task?.team || (task?.userId && store.users.find(u => u.id === task.userId)?.role);
               if (!canAssignToDiscipline(taskTeam, targetUser)) {
                 return res.status(400).json({ error: `Cannot assign task to a user of a different discipline (${targetUser?.role} != ${taskTeam})` });
               }
@@ -287,7 +289,7 @@ export function createApiSecurity(options: {
       body.isSuperadmin = superadmin;
       if (!res.locals.responseRedacted) {
         const json = res.json.bind(res);
-        res.json = ((value: any) => json(redactPayload(value))) as Response['json'];
+        res.json = ((value: unknown) => json(redactPayload(value))) as Response['json'];
         res.locals.responseRedacted = true;
       }
       res.setHeader('Cache-Control', 'private, no-cache, must-revalidate');

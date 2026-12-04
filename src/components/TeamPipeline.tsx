@@ -374,7 +374,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = React.memo(({
       onDrop={handleDrop}
       className={`ledger-frame mb-4 transition-colors ${
         isDragOver
-          ? 'border-[#1d4ed8] dark:border-blue-400 bg-blue-50/40 dark:bg-blue-950/20'
+          ? 'border-[var(--accent)] bg-blue-50/40 dark:bg-blue-950/20'
           : ''
       }`}
     >
@@ -725,7 +725,7 @@ export const TeamPipeline: React.FC<TeamPipelineProps> = React.memo(({
                           data-pipeline-title
                           onClick={() => onEditTask(task)}
                           title="Click to inspect brief details"
-                          className="mobile-tap-control sm:min-h-6 w-full text-left cursor-pointer rounded px-1 -mx-1 py-0 flex items-start text-[var(--text-primary)] hover:text-[#1d4ed8] dark:hover:text-blue-400 hover:bg-[var(--surface-subtle)] transition-colors"
+                          className="mobile-tap-control sm:min-h-6 w-full text-left cursor-pointer rounded px-1 -mx-1 py-0 flex items-start text-[var(--text-primary)] hover:text-[var(--accent-ink)] hover:bg-[var(--surface-subtle)] transition-colors"
                         >
                           <bdi className="min-w-0 line-clamp-2 wrap-anywhere">{task.title}</bdi>
                         </button>

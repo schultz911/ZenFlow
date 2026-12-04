@@ -19,7 +19,7 @@ export interface ClickUpContextValue {
   selectedClickupSpaceId: string;
   spaceFoldersAndListsMap: Record<string, { folders: ClickupFolder[]; folderlessLists: ClickupList[] }>;
   getFoldersAndListsForSpace: (spaceId: string) => Promise<{ folders: ClickupFolder[]; folderlessLists: ClickupList[] }>;
-  connectClickup: (apiKey: string) => Promise<{ success: boolean; error?: string }>;
+  connectClickup: (apiKey: string) => Promise<{ success: boolean; error?: string; invalidToken?: boolean }>;
   disconnectClickup: () => void;
   setSelectedClickupSpaceId: (spaceId: string, spaceName?: string) => Promise<void>;
   createClickupSpace: (name: string) => Promise<ClickupSpace | null>;
@@ -120,7 +120,7 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
           if (data.spaces.length > 0 && !selectedClickupSpaceIdRef.current) {
             const firstId = data.spaces[0].id;
             setSelectedClickupSpaceIdState(firstId);
-            try { localStorage.setItem('zenflow_clickup_space_id', firstId); } catch {}
+            try { localStorage.setItem('zenflow_clickup_space_id', firstId); } catch { /* Ignore unavailable localStorage */ }
           }
         }
       }
@@ -164,8 +164,8 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
     }
   }, [isClickupConnected, loadClickupSpaces, loadClickupMembers]);
 
-  const connectClickup = useCallback(
-    async (apiKey: string): Promise<{ success: boolean; error?: string }> => {
+  const connectClickup = useCallback<ClickUpContextValue['connectClickup']>(
+    async (apiKey) => {
       const cleanKey = apiKey.trim();
       if (!cleanKey) return { success: false, error: 'API key is required' };
       try {
@@ -175,15 +175,21 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
           body: JSON.stringify({ apiKey: cleanKey }),
         });
         const data = await res.json();
-        if (!res.ok || !data.valid) return { success: false, error: data.error || 'Invalid ClickUp API Key' };
+        if (!res.ok || !data.valid) {
+          return {
+            success: false,
+            error: data.error || 'Could not verify the ClickUp API token.',
+            invalidToken: res.status === 401 && data.valid === false,
+          };
+        }
         if (currentUserRef.current) {
           await updateUserProfile(currentUserRef.current.id, { clickupApiKey: cleanKey });
         }
         await loadClickupSpaces('');
         await loadClickupMembers('');
         return { success: true };
-      } catch (err: any) {
-        return { success: false, error: err.message || 'Connection failed' };
+      } catch (err: unknown) {
+        return { success: false, error: (err instanceof Error ? err.message : String(err)) || 'Connection failed' };
       }
     },
     [updateUserProfile, loadClickupSpaces, loadClickupMembers]
@@ -201,7 +207,7 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
       try {
         localStorage.setItem('zenflow_clickup_space_id', spaceId);
         if (spaceName) localStorage.setItem('zenflow_clickup_space_name', spaceName);
-      } catch {}
+      } catch { /* Ignore unavailable localStorage */ }
       if (currentUserRef.current) {
         await updateUserProfile(currentUserRef.current.id, {
           selectedClickupSpaceId: spaceId,
@@ -287,8 +293,8 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
           archivedCount: 0,
           message: data.message || data.error || 'Failed to sync with ClickUp',
         };
-      } catch (err: any) {
-        return { success: false, syncedCount: 0, archivedCount: 0, message: err.message || 'Sync request failed' };
+      } catch (err: unknown) {
+        return { success: false, syncedCount: 0, archivedCount: 0, message: (err instanceof Error ? err.message : String(err)) || 'Sync request failed' };
       }
     },
     [fetchState]
@@ -334,13 +340,13 @@ export const ClickUpProvider: React.FC<ClickUpProviderProps> = ({
           await refreshClickupWebhookStatus();
           return {
             success: true,
-            message: data.message || 'ClickUp real-time webhook registered successfully!',
+            message: data.message || 'ClickUp real-time webhook registered.',
             webhookId: data.webhookId,
           };
         }
         return { success: false, message: data.error || 'Failed to register webhook in ClickUp' };
-      } catch (err: any) {
-        return { success: false, message: err.message || 'Network error registering webhook' };
+      } catch (err: unknown) {
+        return { success: false, message: (err instanceof Error ? err.message : String(err)) || 'Network error registering webhook' };
       }
     },
     [refreshClickupWebhookStatus]

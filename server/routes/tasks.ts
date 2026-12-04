@@ -360,7 +360,7 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
           : undefined,
       priority: !isOngoing && ['low', 'medium', 'high'].includes(body.priority) ? body.priority : undefined,
       attachments: Array.isArray(body.attachments)
-        ? body.attachments.filter((a: any) => typeof a === 'string' && a.trim()).map((a: string) => sanitizeString(a.trim()))
+        ? body.attachments.filter((a: unknown): a is string => typeof a === 'string' && Boolean(a.trim())).map((a: string) => sanitizeString(a.trim()))
         : undefined,
       disciplineMetadata: metaCheck.value,
       parentTaskId: body.parentTaskId ? sanitizeString(body.parentTaskId) : undefined,
@@ -749,7 +749,7 @@ export function registerTaskRoutes(app: Express, deps: RouteDeps) {
       attachments:
         body.attachments !== undefined
           ? Array.isArray(body.attachments)
-            ? body.attachments.filter((a: any) => typeof a === 'string' && a.trim()).map((a: string) => sanitizeString(a.trim()))
+            ? body.attachments.filter((a: unknown): a is string => typeof a === 'string' && Boolean(a.trim())).map((a: string) => sanitizeString(a.trim()))
             : undefined
           : currentTask.attachments,
       disciplineMetadata: nextDisciplineMetadata,

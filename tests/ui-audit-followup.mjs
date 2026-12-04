@@ -40,7 +40,7 @@ try {
   });
   await noStorage.goto(`${base}?onboarding=fresh`, { waitUntil: 'networkidle' });
   const fresh = noStorage.getByRole('region', { name: 'Workspace Setup' });
-  await fresh.getByLabel('Personal ClickUp API key').fill('fixture-key');
+  await fresh.getByLabel('Personal ClickUp API token').fill('fixture-key');
   await fresh.getByRole('button', { name: 'Connect' }).click();
   await fresh.getByRole('button', { name: 'Sync Tasks' }).click();
   await fresh.waitFor({ state: 'detached' });

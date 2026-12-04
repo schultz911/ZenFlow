@@ -1,3 +1,4 @@
+import type { Firestore, QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AccessRequest, AnalyticsSnapshot, ParentTask, Task, User } from '../src/types';
@@ -14,65 +15,8 @@ import {
 } from '../src/domain/taskTransitions';
 import { foldLegacyDisciplineMetadata } from '../src/utils/taskMetadata';
 
-export interface AppStore {
-  users: User[];
-  tasks: Task[];
-  parentTasks: ParentTask[];
-  accessRequests?: AccessRequest[];
-}
-
-export interface AuditLogEntry {
-  id: string;
-  timestamp: string;
-  category: 'task' | 'user' | 'security' | 'webhook' | 'system';
-  action: string;
-  actor?: {
-    id?: string;
-    name?: string;
-    email?: string;
-    ip?: string;
-  };
-  targetId: string;
-  targetType: 'task' | 'user' | 'workspace' | 'webhook';
-  details?: string;
-  from?: any;
-  to?: any;
-  metadata?: Record<string, any>;
-}
-
-export interface PersistenceAdapter {
-  init(): Promise<void>;
-  loadInitialStore(): AppStore;
-  scheduleSave(store: AppStore): void;
-  flushSync(store: AppStore): boolean;
-  syncFromRemote(current: AppStore): Promise<{ store: AppStore; deletedLegacyTasks: number } | null>;
-  saveUser(user: User): Promise<void>;
-  batchSaveUsers(users: User[]): Promise<void>;
-  deleteUser(userId: string): Promise<void>;
-  saveMemberDeletion(userId: string, updatedTasks: Task[], deletedTaskIds: string[]): Promise<void>;
-  saveTask(task: Task): Promise<void>;
-  batchSaveTasks(tasks: Task[]): Promise<void>;
-  deleteTask(taskId: string): Promise<void>;
-  batchDeleteTasks(taskIds: string[]): Promise<void>;
-  savePipelineBundle(parent: ParentTask, tasks: Task[]): Promise<void>;
-  saveParentTask(parentTask: ParentTask): Promise<void>;
-  batchSaveParentTasks(parentTasks: ParentTask[]): Promise<void>;
-  deleteParentTask(parentTaskId: string): Promise<void>;
-  saveAccessRequest(accessRequest: AccessRequest): Promise<void>;
-  purgeAllCollections(): Promise<void>;
-  hasPendingPurge(): boolean;
-  markPurgePending(): Promise<void>;
-  clearPendingPurge(): Promise<void>;
-  saveAnalyticsSnapshot(snapshot: AnalyticsSnapshot): Promise<void>;
-  loadAnalyticsSnapshot(start: string, end: string): Promise<AnalyticsSnapshot | null>;
-  loadRecentAuditLogs(limit: number): Promise<AuditLogEntry[]>;
-  appendAuditEntry(entry: AuditLogEntry): Promise<void>;
-  getAuditLogFilePath(): string | null;
-  readAllAuditLogs(): AuditLogEntry[];
-  getFirestoreStatus(): { connected: boolean; lastError: string | null; hasLocalKey: boolean };
-  saveCredentials(serviceAccountJson: Record<string, any>): Promise<{ ok: boolean; error?: string }>;
-  getWebhookDb(): any | null;
-}
+import type { AppStore, AuditLogEntry, PersistenceAdapter } from './storeTypes';
+export type { AppStore, AuditLogEntry, PersistenceAdapter };
 
 const LEGACY_REMOVED_ROLES = new Set(['video', 'ui_ux', 'research']);
 const DUMMY_USER_IDS = new Set(['user-1', 'user-2', 'user-3', 'user-4']);
@@ -94,13 +38,13 @@ const ARCHIVE_DEBOUNCE_MS = 60_000;
 const FIRESTORE_CHUNK_SIZE = 500;
 
 export function cleanDocData<T extends Record<string, any>>(obj: T): Partial<T> {
-  const clean: any = {};
+  const clean: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
     if (v !== undefined) {
       clean[k] = v;
     }
   }
-  return clean;
+  return clean as Partial<T>;
 }
 
 export function migrateLegacyTaskFields(task: Task): boolean {
@@ -114,9 +58,9 @@ export function migrateLegacyTaskFields(task: Task): boolean {
   const hasAttachments = Array.isArray(task.attachments) && task.attachments.length > 0;
   if (!hasLegacyMeta && !hasAttachments) return false;
 
-  const folded = foldLegacyDisciplineMetadata(task as any);
+  const folded = foldLegacyDisciplineMetadata(task);
   task.disciplineMetadata = folded;
-  if (hasAttachments) delete (task as any).attachments;
+  if (hasAttachments) delete (task as unknown as Record<string, unknown>).attachments;
   return true;
 }
 
@@ -269,7 +213,7 @@ export function deduplicateUsersInStore(appStore: AppStore): boolean {
       if (dup.isCreativeDirector) primary.isCreativeDirector = true;
       if (dup.isAdministrator) primary.isAdministrator = true;
       if (!primary.designation && dup.designation) primary.designation = dup.designation;
-      if (dup.role && VALID_ROLES.includes(dup.role as any)) primary.role = dup.role;
+      if (dup.role && VALID_ROLES.includes(dup.role as (typeof VALID_ROLES)[number])) primary.role = dup.role;
     }
     keepIds.add(primary.id);
     mergedUsers.set(primary.id, primary);
@@ -423,7 +367,7 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
   const purgeMarker = path.join(dataDir, 'purge-pending');
   let remotePurgePending = false;
 
-  let adminDb: any = null;
+  let adminDb: Firestore | null = null;
   let firestoreInitialized = false;
   let firestoreLastError: string | null = null;
   let pendingSave: AppStore | null = null;
@@ -431,7 +375,7 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
   let isWriting = false;
   let diskSaveGeneration = 0;
 
-  const findServiceAccount = (): any | null => {
+  const findServiceAccount = (): Record<string, unknown> | null => {
     const envKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY || process.env.GOOGLE_APPLICATION_CREDENTIALS;
     if (envKey) {
       const trimmed = envKey.trim();
@@ -487,7 +431,7 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
           initializeApp(
             {
               credential: cert(sa),
-              projectId: sa.project_id || process.env.FIREBASE_PROJECT_ID || 'zenflow-prod',
+              projectId: (typeof sa.project_id === 'string' && sa.project_id) || process.env.FIREBASE_PROJECT_ID || 'zenflow-prod',
             },
             FIRESTORE_APP_NAME
           );
@@ -513,8 +457,8 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
       } else {
         console.log('[Firestore] No explicit credentials provided; continuing with local JSON store.');
       }
-    } catch (err: any) {
-      firestoreLastError = err.message || String(err);
+    } catch (err: unknown) {
+      firestoreLastError = (err instanceof Error ? err.message : String(err)) || String(err);
       console.warn('[Firestore] Admin SDK Initialization deferred:', firestoreLastError);
     }
   };
@@ -525,8 +469,8 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
     try {
       await adminDb.collection(collection).doc(id).set(cleanDocData(data));
       firestoreLastError = null;
-    } catch (err: any) {
-      firestoreLastError = err.message || String(err);
+    } catch (err: unknown) {
+      firestoreLastError = (err instanceof Error ? err.message : String(err)) || String(err);
       console.error(`[Firestore Save ${collection} Error]:`, firestoreLastError);
       throw err;
     }
@@ -538,8 +482,8 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
     try {
       await adminDb.collection(collection).doc(id).delete();
       firestoreLastError = null;
-    } catch (err: any) {
-      firestoreLastError = err.message || String(err);
+    } catch (err: unknown) {
+      firestoreLastError = (err instanceof Error ? err.message : String(err)) || String(err);
       console.error(`[Firestore Delete ${collection} Error]:`, firestoreLastError);
       throw err;
     }
@@ -559,8 +503,8 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
         await batch.commit();
       }
       firestoreLastError = null;
-    } catch (err: any) {
-      firestoreLastError = err.message || String(err);
+    } catch (err: unknown) {
+      firestoreLastError = (err instanceof Error ? err.message : String(err)) || String(err);
       console.error(`[Firestore Batch Save ${collection} Error]:`, firestoreLastError);
       throw err;
     }
@@ -580,8 +524,8 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
         await batch.commit();
       }
       firestoreLastError = null;
-    } catch (err: any) {
-      firestoreLastError = err.message || String(err);
+    } catch (err: unknown) {
+      firestoreLastError = (err instanceof Error ? err.message : String(err)) || String(err);
       console.error(`[Firestore Batch Delete ${collection} Error]:`, firestoreLastError);
       throw err;
     }
@@ -670,10 +614,10 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
       const parentsSnap = await adminDb.collection('parent_tasks').get();
       const accessRequestsSnap = await adminDb.collection('access_requests').get();
 
-      const firestoreUsers = usersSnap.docs.map((d: any) => d.data() as User).filter((u: User) => !DUMMY_USER_IDS.has(u.id));
-      const firestoreTasks = tasksSnap.docs.map((d: any) => d.data() as Task).filter((t: Task) => !DUMMY_TASK_IDS.has(t.id));
-      const firestoreParents = parentsSnap.docs.map((d: any) => d.data() as ParentTask);
-      const firestoreAccessRequests = accessRequestsSnap.docs.map((d: any) => d.data() as AccessRequest);
+      const firestoreUsers = usersSnap.docs.map((d: QueryDocumentSnapshot) => d.data() as User).filter((u: User) => !DUMMY_USER_IDS.has(u.id));
+      const firestoreTasks = tasksSnap.docs.map((d: QueryDocumentSnapshot) => d.data() as Task).filter((t: Task) => !DUMMY_TASK_IDS.has(t.id));
+      const firestoreParents = parentsSnap.docs.map((d: QueryDocumentSnapshot) => d.data() as ParentTask);
+      const firestoreAccessRequests = accessRequestsSnap.docs.map((d: QueryDocumentSnapshot) => d.data() as AccessRequest);
 
       if (firestoreUsers.length > 0 || firestoreTasks.length > 0 || firestoreParents.length > 0 || firestoreAccessRequests.length > 0) {
         nextStore = {
@@ -761,7 +705,7 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
           .where('date', '>=', start).where('date', '<=', end).orderBy('date', 'desc').limit(1).get();
         if (matching.empty) return null;
         const chunks = await matching.docs[0].ref.collection('chunks').get();
-        const buffers = chunks.docs.map((doc: { data(): { data: Buffer } }) => doc.data().data);
+        const buffers = chunks.docs.map((doc: QueryDocumentSnapshot) => doc.data().data as Buffer);
         return JSON.parse(Buffer.concat(buffers).toString('utf8')) as AnalyticsSnapshot;
       }
       const files = await fs.promises.readdir(snapshotDir).catch(error => {
@@ -831,7 +775,7 @@ export function createCloudDiskPersistenceAdapter(dataDir: string): PersistenceA
         console.error('[Audit Log Disk Error]:', e);
       }
       if (adminDb) {
-        adminDb.collection('compliance_audit_logs').doc(fullEntry.id).set(cleanDocData(fullEntry)).catch((e: any) =>
+        adminDb.collection('compliance_audit_logs').doc(fullEntry.id).set(cleanDocData(fullEntry)).catch((e: unknown) =>
           console.error('[Audit Log Firestore Error]:', e)
         );
       }

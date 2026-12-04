@@ -42,7 +42,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const emptyFixture = params.get('fixture') === 'empty';
   const freePoolFixture = params.get('fixture') === 'free-pool-briefs';
   const correctionFixture = params.get('fixture') === 'audit-corrections';
-  const [accessRequests] = useState<AccessRequest[]>(() => correctionFixture ? Array.from({ length: 8 }, (_, i) => ({
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>(() => correctionFixture ? Array.from({ length: 8 }, (_, i) => ({
     id: `request-${i + 1}`,
     name: `Applicant ${i + 1}`,
     email: `applicant-${i + 1}@example.com`,
@@ -56,6 +56,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const rejectReschedule = useRef(params.get('reschedule') === 'fail-once');
   const rejectMove = useRef(params.get('move') === 'fail-once');
   const rejectDelete = useRef(params.get('delete') === 'fail-once');
+  const rejectDismiss = useRef(params.get('dismiss') === 'fail-once');
   const [users, setUsers] = useState<User[]>(() => largerFixture ? [
     ...fixtureUsers,
     ...Array.from({ length: 12 }, (_, i): User => ({
@@ -151,7 +152,7 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const connectClickup = useCallback(async (apiKey: string) => {
     if (apiKey.trim() === 'invalid') {
-      return { success: false, error: 'Invalid ClickUp API Key' };
+      return { success: false, error: 'Invalid ClickUp API token', invalidToken: true };
     }
     setIsClickupConnected(true);
     setClickupSpaces([
@@ -208,7 +209,13 @@ export const DashboardProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     users,
     tasks,
     accessRequests,
-    dismissAccessRequest: noopAsync,
+    dismissAccessRequest: async (id: string) => {
+      if (rejectDismiss.current) {
+        rejectDismiss.current = false;
+        throw new Error('Preview access dismissal rejected');
+      }
+      setAccessRequests(previous => previous.filter(request => request.id !== id));
+    },
     creativeDirectors: params.get('scope') === 'clusters' ? users.filter(user => user.isCreativeDirector) : [fixtureUsers[0]],
     clusterLeads: [],
     activeRoleTab,

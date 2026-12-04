@@ -1,4 +1,5 @@
 import { DialogPanel } from './ui/DialogPanel';
+import { formatCount } from '../utils/format';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { DiscardConfirmation } from './ui/DiscardConfirmation';
@@ -146,8 +147,8 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       } else {
         setError(res.error || 'Failed to remap tasks');
       }
-    } catch (err: any) {
-      setError(err.message || 'Error remapping tasks');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Error remapping tasks');
     } finally {
       setIsRemapping(false);
     }
@@ -160,7 +161,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
 
     const cleanName = name.trim();
     if (!cleanName) {
-      setError('Please enter a valid full name');
+      setError('Enter a valid full name');
       return;
     }
 
@@ -205,7 +206,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
       const cleanEmail = email.trim().toLowerCase();
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!cleanEmail || !emailRegex.test(cleanEmail)) {
-        setError('Please enter a valid email address');
+        setError('Enter a valid email address');
         return;
       }
       updates.email = cleanEmail;
@@ -239,8 +240,8 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
     try {
       await updateUserProfile(user.id, updates);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Failed to update member profile');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Failed to update member profile');
     } finally {
       setIsSubmitting(false);
     }
@@ -262,7 +263,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
           <DialogPanel aria-label="Edit team member" onClose={requestClose} busy={isSubmitting || isRemapping}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="edit-user-modal"
@@ -501,13 +502,13 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                               {isRemapping ? (
                                 <>
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  <span>Transferring tasks...</span>
+                                  <span>Transferring tasks…</span>
                                 </>
                               ) : (
                                 <>
                                   <ArrowRightLeft className="w-3.5 h-3.5" />
                                   <span className="tabular-nums">
-                                    Transfer Tasks to {user.name} ({selectedSourceTaskCount} task{selectedSourceTaskCount === 1 ? '' : 's'})
+                                    Transfer Tasks to {user.name} ({formatCount(selectedSourceTaskCount, 'task')})
                                   </span>
                                 </>
                               )}
@@ -546,7 +547,7 @@ export const EditUserModal: React.FC<EditUserModalProps> = ({
                   {isSubmitting ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Saving...</span>
+                      <span>Saving…</span>
                     </>
                   ) : (
                     <>

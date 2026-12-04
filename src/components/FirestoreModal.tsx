@@ -77,6 +77,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
   const [isClickupLoading, setIsClickupLoading] = useState(false);
   const [clickupError, setClickupError] = useState<string | null>(null);
   const [clickupSuccess, setClickupSuccess] = useState<string | null>(null);
+  const clickupSpaceCount = `${clickupSpaces.length} ${clickupSpaces.length === 1 ? 'space' : 'spaces'}`;
   const [isRegisteringWebhook, setIsRegisteringWebhook] = useState(false);
   const [webhookFeedback, setWebhookFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const initialized = useRef(false);
@@ -144,8 +145,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
       } else {
         setClickupError(result.error || 'Failed to connect ClickUp API token.');
       }
-    } catch (err: any) {
-      setClickupError(err?.message || 'Failed to connect ClickUp API token.');
+    } catch (err: unknown) {
+      setClickupError((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to connect ClickUp API token.');
     } finally {
       setIsClickupLoading(false);
     }
@@ -158,8 +159,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
     try {
       await disconnectClickup();
       setClickupSuccess('ClickUp account disconnected.');
-    } catch (err: any) {
-      setClickupError(err?.message || 'Failed to disconnect ClickUp.');
+    } catch (err: unknown) {
+      setClickupError((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to disconnect ClickUp.');
     } finally {
       setIsClickupLoading(false);
     }
@@ -175,8 +176,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
       } else {
         setWebhookFeedback({ type: 'error', message: result.message || 'Failed to register ClickUp webhook.' });
       }
-    } catch (err: any) {
-      setWebhookFeedback({ type: 'error', message: err?.message || 'Failed to register ClickUp webhook.' });
+    } catch (err: unknown) {
+      setWebhookFeedback({ type: 'error', message: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to register ClickUp webhook.' });
     } finally {
       setIsRegisteringWebhook(false);
     }
@@ -191,7 +192,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
       if (res.success) {
         setFeedback({
           type: 'success',
-          message: res.message || 'Workspace synchronized successfully with Firestore.',
+          message: res.message || 'Workspace synchronized with Firestore.',
         });
       } else {
         setFeedback({
@@ -199,10 +200,10 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
           message: res.message || 'Could not sync the workspace with Firestore. Try again.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err.message || 'Failed to trigger synchronization with Firestore.',
+        message: (err instanceof Error ? err.message : String(err)) || 'Failed to trigger synchronization with Firestore.',
       });
     } finally {
       setIsSyncing(false);
@@ -224,14 +225,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
     setKeyFeedback(null);
     const key = serviceAccountInput.trim();
     if (!key) {
-      setKeyFeedback({ type: 'error', message: 'Please provide the JSON service account key content.' });
+      setKeyFeedback({ type: 'error', message: 'Provide the JSON service account key content.' });
       return;
     }
 
     try {
       JSON.parse(key);
     } catch {
-      setKeyFeedback({ type: 'error', message: 'Invalid JSON format. Please paste valid Google Cloud Service Account JSON.' });
+      setKeyFeedback({ type: 'error', message: 'Invalid JSON format. Paste valid Google Cloud Service Account JSON.' });
       return;
     }
 
@@ -247,14 +248,14 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setKeyFeedback({ type: 'success', message: data.message || 'Firestore connected successfully!' });
+        setKeyFeedback({ type: 'success', message: data.message || 'Firestore connected.' });
         setServiceAccountInput('');
         await refreshFirestoreStatus();
       } else {
         setKeyFeedback({ type: 'error', message: data.error || 'Failed to connect to Firestore with provided key.' });
       }
-    } catch (err: any) {
-      setKeyFeedback({ type: 'error', message: err.message || 'Network error saving Firestore credentials.' });
+    } catch (err: unknown) {
+      setKeyFeedback({ type: 'error', message: (err instanceof Error ? err.message : String(err)) || 'Network error saving Firestore credentials.' });
     } finally {
       setIsUploadingKey(false);
     }
@@ -269,8 +270,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
       setAuditLogs(await fetchAuditLogs(50));
     } catch (err) {
       console.error('Failed to load audit logs:', err);
-      setAuditError(err instanceof Error && err.message === 'Your account does not have access to the audit log.'
-        ? err.message : 'Could not refresh the audit log. Try again.');
+      setAuditError(err instanceof Error && (err instanceof Error ? err.message : String(err)) === 'Your account does not have access to the audit log.'
+        ? (err instanceof Error ? err.message : String(err)) : 'Could not refresh the audit log. Try again.');
     } finally {
       setIsLoadingAudit(false);
     }
@@ -295,7 +296,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
           <DialogPanel aria-label="Database & Compliance" onClose={requestClose} busy={isSyncing || isUploadingKey || isClickupLoading || isRegisteringWebhook || purgeModalOpen}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="workspace-connections-modal"
@@ -416,7 +417,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                           <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                             <dt className="text-[var(--text-secondary)]">Last Synchronized</dt>
                             <dd className="tabular-nums text-[var(--text-secondary)]">
-                              {new Date(firestoreStatus.lastSyncTime).toLocaleTimeString()}
+                              {new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' }).format(new Date(firestoreStatus.lastSyncTime))}
                             </dd>
                           </div>
                         )}
@@ -441,7 +442,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                             ) : (
                               <RefreshCw className="h-3.5 w-3.5" />
                             )}
-                            <span>{isSyncing ? 'Syncing...' : 'Sync Workspace with Firestore'}</span>
+                            <span>{isSyncing ? 'Syncing…' : 'Sync Workspace with Firestore'}</span>
                           </button>
                         )}
 
@@ -470,7 +471,8 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
 
                           {keyFeedback && (
                             <div
-                              role="status"
+                              id="firestore-key-feedback"
+                              role={keyFeedback.type === 'error' ? 'alert' : 'status'}
                               className={`callout flex items-center gap-2 ${
                                 keyFeedback.type === 'success' ? 'callout-success' : 'callout-danger'
                               }`}
@@ -489,13 +491,15 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                               id="firestore-credentials"
                               value={serviceAccountInput}
                               onChange={e => setServiceAccountInput(e.target.value)}
+                              aria-invalid={keyFeedback?.type === 'error' || undefined}
+                              aria-describedby={keyFeedback?.type === 'error' ? 'firestore-key-feedback' : undefined}
                               placeholder='Paste service account JSON: { "type": "service_account", "project_id": "...", ... }'
                               rows={3}
                               className="field-control font-mono text-[11px]"
                             />
                             <button
                               type="submit"
-                              disabled={isUploadingKey || !serviceAccountInput.trim()}
+                              disabled={isUploadingKey}
                               className="button-primary w-full"
                             >
                               {isUploadingKey ? (
@@ -503,7 +507,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                               ) : (
                                 <Key className="h-3.5 w-3.5" />
                               )}
-                              <span>{isUploadingKey ? 'Connecting...' : 'Apply Credentials'}</span>
+                              <span>{isUploadingKey ? 'Connecting…' : 'Apply credentials'}</span>
                             </button>
                           </form>
 
@@ -549,7 +553,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         </h3>
                         <p className="text-[11px] tabular-nums text-[var(--text-secondary)] truncate">
                           {isClickupConnected
-                            ? `Authenticated · ${clickupSpaces.length} space(s) available`
+                            ? `Authenticated · ${clickupSpaceCount} available`
                             : 'Connect personal token for task sync'}
                         </p>
                       </div>
@@ -623,7 +627,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                             <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                               <dt className="text-[var(--text-secondary)]">Available Spaces</dt>
                               <dd className="font-semibold tabular-nums text-[var(--text-primary)]">
-                                {clickupSpaces.length} space(s)
+                                {clickupSpaceCount}
                               </dd>
                             </div>
                           </dl>
@@ -639,7 +643,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                               type="password"
                               value={apiKeyInput}
                               onChange={e => setApiKeyInput(e.target.value)}
-                              placeholder="pk_1234567_abcdef..."
+                              placeholder="pk_1234567_abcdef…"
                               disabled={isClickupLoading}
                               className="field-control font-mono"
                             />
@@ -659,13 +663,13 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
 
                           <button
                             type="submit"
-                            disabled={isClickupLoading || !apiKeyInput.trim()}
+                            disabled={isClickupLoading}
                             className="button-primary w-full"
                           >
                             {isClickupLoading ? (
                               <>
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                <span>Verifying Token...</span>
+                                <span>Verifying token…</span>
                               </>
                             ) : (
                               <>
@@ -770,7 +774,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                           <div className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
                             <dt className="text-[var(--text-secondary)]">Last Inbound Event</dt>
                             <dd className="tabular-nums text-[var(--text-secondary)]">
-                              {new Date(clickupWebhookStatus.lastEventAt).toLocaleTimeString()} ({clickupWebhookStatus.lastEventAction || 'event'})
+                              {new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' }).format(new Date(clickupWebhookStatus.lastEventAt))} ({clickupWebhookStatus.lastEventAction || 'event'})
                             </dd>
                           </div>
                         )}
@@ -785,7 +789,7 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
                         {isRegisteringWebhook ? (
                           <>
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Registering with ClickUp Team API...</span>
+                            <span>Registering with ClickUp Team API…</span>
                           </>
                         ) : (
                           <>
@@ -893,12 +897,12 @@ export const FirestoreModal: React.FC<FirestoreModalProps> = ({ isOpen, onClose 
 
                       {/* Expandable Recent Audit Log Feed */}
                       {canManageMembers && showAuditFeed && (
-                        <div role="region" aria-label="Recent audit events" tabIndex={0} className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-primary)] p-3 text-[11px] font-mono space-y-2 max-h-56 overflow-y-auto focus-visible:outline-offset-[-2px]">
+                        <div role="region" aria-label="Recent audit events" tabIndex={0} className="rounded-[7px] border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-primary)] p-3 text-[11px] font-mono space-y-2 max-h-56 overflow-y-auto overscroll-contain focus-visible:outline-offset-[-2px]">
                           <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] border-b border-[var(--border)] pb-1.5 tabular-nums">
                             <span>Showing {Math.min(auditLogs.length, 20)} of {auditLogs.length} fetched events</span>
                             <span>Immutable Stream</span>
                           </div>
-                          {isLoadingAudit && <p role="status">Loading audit events…</p>}
+                          <p role="status" className={isLoadingAudit ? undefined : 'sr-only'}>{isLoadingAudit ? 'Loading audit events…' : ''}</p>
                           {auditError && (
                             <div role="alert" className="text-xs">{auditError} <button type="button" className="underline" onClick={event => {
                               event.currentTarget.closest<HTMLElement>('[role="region"]')?.focus();

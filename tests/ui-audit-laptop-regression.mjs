@@ -132,8 +132,20 @@ try {
   await page.goto(base);
   await page.locator('#member-actions-btn-cd-1').click();
   await page.getByRole('menuitem', { name: 'Add Ongoing Task' }).click();
-  const ongoingTitle = page.getByPlaceholder(/Ongoing task name/);
+  const ongoingTitle = page.getByLabel('Ongoing task name');
+  const addOngoing = page.getByRole('button', { name: 'Add Ongoing', exact: true });
+  const emptyNameError = page.getByRole('alert').getByText('Enter an ongoing task name.');
+  await ongoingTitle.press('Enter');
+  await emptyNameError.waitFor();
+  assert.ok(await isFocused(ongoingTitle));
+  assert.equal(await ongoingTitle.getAttribute('aria-invalid'), 'true');
+  await ongoingTitle.fill('  ');
+  await emptyNameError.waitFor({ state: 'detached' });
+  await addOngoing.click();
+  await emptyNameError.waitFor();
+  assert.ok(await isFocused(ongoingTitle));
   await ongoingTitle.fill('Keep this Ongoing draft');
+  assert.equal(await ongoingTitle.getAttribute('aria-invalid'), null);
   const designTab = page.locator('#tab-design');
   await designTab.click();
   const discard = page.getByRole('alertdialog', { name: 'Discard Ongoing draft' });
@@ -149,6 +161,99 @@ try {
   await discard.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.keyboard.press('3');
   await page.waitForFunction(() => document.querySelector('#tab-design')?.getAttribute('aria-pressed') === 'true');
+
+  // 1280 × 720 at 125% browser zoom.
+  await page.setViewportSize({ width: 1024, height: 576 });
+  await page.goto(`${base}?theme=dark&fixture=audit-corrections&dismiss=fail-once`);
+  const profile = page.locator('#user-profile-menu-button');
+  const request = page.getByRole('menuitem', { name: 'Dismiss request for applicant-1@example.com' });
+  const dismissRequest = page.getByRole('alertdialog', { name: 'Dismiss access request?' });
+  await profile.press('Enter');
+  const pendingEmail = page.getByText('applicant-1@example.com', { exact: true });
+  assert.ok(await pendingEmail.evaluate(element => element.scrollWidth <= element.clientWidth));
+  await request.press('Enter');
+  assert.ok(await isFocused(dismissRequest.getByRole('button', { name: 'Cancel', exact: true })));
+  await dismissRequest.getByText('applicant-1@example.com', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await dismissRequest.waitFor({ state: 'detached' });
+  assert.ok(await isFocused(profile));
+  await profile.press('Enter');
+  await request.press('Enter');
+  const dismissButton = dismissRequest.getByRole('button', { name: 'Dismiss request', exact: true });
+  await dismissButton.press('Enter');
+  const dismissError = dismissRequest.getByRole('alert');
+  await dismissError.getByText('Could not dismiss the request. Try again.').waitFor();
+  const errorColors = await dismissError.evaluate(element => [
+    getComputedStyle(element).color, getComputedStyle(element.closest('[role=alertdialog]')).backgroundColor,
+  ]);
+  assert.ok(contrast(errorColors) >= 4.5);
+  await dismissButton.press('Enter');
+  await dismissRequest.waitFor({ state: 'detached' });
+  await profile.press('Enter');
+  assert.equal(await request.count(), 0);
+  await page.keyboard.press('Escape');
+
+  for (const theme of ['light', 'dark']) {
+    await page.goto(`${base}?theme=${theme}&scope=clusters`);
+    const field = page.locator('#task-search-input');
+    const fieldColors = await field.evaluate(element => {
+      const style = getComputedStyle(element);
+      return [style.borderColor, style.backgroundColor];
+    });
+    assert.ok(contrast(fieldColors) >= 3);
+    assert.equal(await page.getByRole('group', { name: 'Filter Pipeline briefs' }).getByRole('button', { pressed: true })
+      .evaluate(element => getComputedStyle(element).textDecorationLine), 'underline');
+
+    await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
+    const board = page.locator('#board-selector-btn');
+    await board.press('Enter');
+    const menuBox = await page.getByRole('menu', { name: 'Select Team Board' }).boundingBox();
+    const boardBox = await board.boundingBox();
+    assert.ok(Math.abs(menuBox.x + menuBox.width - boardBox.x - boardBox.width) < 1);
+    await page.keyboard.press('Escape');
+  }
+
+  await page.goto(`${base}?scope=clusters`);
+  const board = page.locator('#board-selector-btn');
+  const boardMenu = page.getByRole('menu', { name: 'Select Team Board' });
+  await board.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await isFocused(boardMenu.getByRole('menuitemradio', { name: "Kiran S's Team" })));
+  await page.keyboard.press('Tab');
+  await boardMenu.waitFor({ state: 'detached' });
+  assert.ok(await isFocused(page.getByRole('button', { name: 'View Analytics', exact: true })));
+  await board.press('Enter');
+  await page.keyboard.press('End');
+  assert.ok(await isFocused(boardMenu.getByRole('menuitemradio', { name: "Other Director's Team" })));
+  await page.keyboard.press('Shift+Tab');
+  await boardMenu.waitFor({ state: 'detached' });
+  assert.ok(await isFocused(board));
+
+  await page.goto(`${base}?scope=clusters`);
+  await page.getByRole('button', { name: 'New Brief', exact: true }).click();
+  const brief = page.getByRole('dialog', { name: 'New Brief' });
+  const create = brief.getByRole('button', { name: 'Create Brief' });
+  const cluster = brief.getByLabel(/^Cluster/);
+  await create.press('Enter');
+  await brief.getByRole('alert').getByText('Choose a cluster before creating a brief.').waitFor();
+  assert.ok(await isFocused(cluster));
+  await cluster.selectOption('cd-1');
+  await brief.getByRole('tab', { name: /Discipline Specs/ }).click();
+  await create.press('Enter');
+  await brief.getByRole('alert').getByText('Enter a deliverable title.').waitFor();
+  assert.ok(await isFocused(brief.getByRole('textbox', { name: /Deliverable Title/ })));
+
+  await page.goto(`${base}?fixture=audit-corrections`);
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const timer = page.locator('#task-card-cd-1-t-kiran-1').getByRole('button', { name: /billable duration/i });
+  await timer.press('Enter');
+  const correction = page.getByRole('dialog', { name: 'Adjust billable hours' });
+  const minutes = correction.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await minutes.focus();
+  await page.clock.fastForward(80);
+  assert.ok(await isFocused(minutes));
+  await page.clock.resume();
 
   console.log('Laptop audit regressions passed');
 } finally {

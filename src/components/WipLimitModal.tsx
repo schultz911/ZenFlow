@@ -37,7 +37,7 @@ export const WipLimitModal: React.FC<WipLimitModalProps> = ({
           <DialogPanel aria-label="Work in progress limit" onClose={onClose} busy={false}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             className="w-full max-w-md my-auto overflow-hidden"
@@ -48,9 +48,9 @@ export const WipLimitModal: React.FC<WipLimitModalProps> = ({
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-amber-600/10 border border-amber-600/25 text-amber-700 dark:text-amber-400">
                   <Layers className="h-4 w-4" />
                 </div>
-                <h3 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
+                <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
                   In-Progress Limit Reached
-                </h3>
+                </h2>
               </div>
               <button
                 type="button"

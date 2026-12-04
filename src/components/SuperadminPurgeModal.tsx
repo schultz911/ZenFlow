@@ -38,7 +38,7 @@ export const SuperadminPurgeModal: React.FC<SuperadminPurgeModalProps> = ({ isOp
       if (!response.success) throw new Error(response.message || 'Database purge failed.');
       setResult(response);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Database purge failed. Please try again.');
+      setError(cause instanceof Error ? cause.message : 'Database purge failed. Try again.');
       throw cause;
     } finally {
       submittingRef.current = false;
@@ -61,7 +61,7 @@ export const SuperadminPurgeModal: React.FC<SuperadminPurgeModalProps> = ({ isOp
             aria-describedby="purge-description"
             onClose={close}
             busy={isPurging}
-            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }}
+            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             className="flex w-full max-w-md flex-col overflow-hidden"
           >
@@ -74,7 +74,7 @@ export const SuperadminPurgeModal: React.FC<SuperadminPurgeModalProps> = ({ isOp
             <div className="min-h-0 overflow-y-auto overscroll-contain p-5">
               {result ? (
                 <div role="status" className="space-y-4">
-                  <p id="purge-description" className="callout callout-success font-medium">Database purged successfully.</p>
+                  <p id="purge-description" className="callout callout-success font-medium">Database purged.</p>
                   <p className="text-xs text-[var(--text-secondary)] tabular-nums">{result.deletedTaskCount ?? 0} tasks and {result.deletedUserCount ?? 0} accounts removed. The root superadmin account is preserved.</p>
                   <button type="button" className="button-secondary w-full" autoFocus onClick={close}>Done</button>
                 </div>

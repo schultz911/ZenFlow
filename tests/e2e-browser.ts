@@ -75,11 +75,11 @@ try {
     assert.match((await checklist.textContent()) || '', /0\/3 complete/);
     assert.match((await checklist.textContent()) || '', /Skip for now/);
 
-    // Invalid API key error handling
-    const apiKeyInput = checklist.locator('input[aria-label="Personal ClickUp API key"]');
+    // Invalid API token error handling
+    const apiKeyInput = checklist.getByLabel('Personal ClickUp API token');
     await apiKeyInput.fill('invalid');
     await checklist.getByRole('button', { name: 'Connect' }).click();
-    await checklist.getByText('Invalid ClickUp API Key').waitFor({ state: 'visible' });
+    await checklist.getByText(/ClickUp rejected this API token.*then try again/).waitFor({ state: 'visible' });
     assert.match((await checklist.textContent()) || '', /0\/3 complete/);
 
     // Step 1 -> Step 2 transition
@@ -431,7 +431,7 @@ try {
     });
     assert.ok(menuGapPx >= 0 && menuGapPx <= 16, `Member menu should anchor cleanly near trigger (gap=${menuGapPx}px)`);
     await memberMenu.getByRole('menuitem', { name: 'Add Ongoing Task' }).click();
-    await page.getByPlaceholder(/Ongoing task name/i).fill('Ongoing Weekly Newsletter');
+    await page.getByLabel('Ongoing task name').fill('Ongoing Weekly Newsletter');
     await page.getByRole('button', { name: /^Add Ongoing$/i }).click();
     const ongoingCard = page.locator('#swimlane-cd-1 .task-card', { hasText: 'Ongoing Weekly Newsletter' });
     await ongoingCard.waitFor({ state: 'visible' });

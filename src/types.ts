@@ -278,7 +278,7 @@ export interface AccessRequest {
 
 export interface RealtimeEvent {
   type: RealtimeEventType;
-  payload: any;
+  payload: unknown;
   timestamp: number;
 }
 
@@ -296,7 +296,7 @@ export interface AuditLogEntry {
   targetId: string;
   targetType: 'task' | 'user' | 'workspace' | 'webhook';
   details?: string;
-  from?: any;
-  to?: any;
+  from?: unknown;
+  to?: unknown;
   metadata?: Record<string, any>;
 }

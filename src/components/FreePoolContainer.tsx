@@ -1,3 +1,4 @@
+import { formatCount } from '../utils/format';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { User, Task, TaskStatus, RoleFilter } from '../types';
@@ -200,7 +201,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
               return (
                 <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
                   <span aria-hidden="true" className="hidden sm:inline mr-1">·</span>
-                  {filteredBriefCount} unassigned {roleFilter === 'all' ? '' : `${roleLabels[roleFilter]} `}brief{filteredBriefCount === 1 ? '' : 's'} ready{breakdown}{' '}
+                  {formatCount(filteredBriefCount, `unassigned ${roleFilter === 'all' ? '' : `${roleLabels[roleFilter]} `}brief`)} ready{breakdown}{' '}
                   <span className="hidden sm:inline">(drag matching brief here or click Assign brief)</span>
                   <span className="sm:hidden">(tap Assign brief)</span>
                 </span>
@@ -249,8 +250,6 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
               const assignedHours = stats?.assignedHours ?? 0;
               const roundedHours = formatHours(assignedHours);
               const assignedHoursLabel = roundedHours === targetHoursLabel ? `<${targetHoursLabel}` : roundedHours;
-              const jumpId = `free-pool-${user.id}-jump`;
-              const hoursId = `free-pool-${user.id}-hours`;
               const matchingBriefs = user.role === 'design' ? unassignedByTeam.design : unassignedByTeam.content;
               const isDropTarget = dragOverUserId === user.id;
 
@@ -284,7 +283,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                     const draggedTask = tasks.find(t => t.id === draggedTaskId);
                     if (draggedTask) {
                       if (draggedTask.team && user.role && draggedTask.team !== user.role) {
-                        setDropError(`Cannot assign a ${draggedTask.team} brief to ${user.name} (${tagInfo.label}).`);
+                        setDropError('Choose a member on the brief’s team, or use Assign on the brief to see eligible members.');
                         return;
                       }
                       setDropError(null);
@@ -300,10 +299,9 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                       onExpandedChange(false);
                       onSelectUser?.(user);
                     }}
-                    aria-labelledby={`${jumpId} ${hoursId}`}
+                    aria-description="Go to member workspace"
                     className="free-pool-row-action group relative flex flex-1 items-center gap-2.5 min-w-0 rounded-[6px] text-left"
                   >
-                    <span id={jumpId} className="sr-only">Jump to {user.name}&apos;s swimlane</span>
                     <span
                       aria-hidden="true"
                       className={`flex size-7 shrink-0 items-center justify-center rounded-[6px] bg-gradient-to-br text-xs font-semibold text-white ${
@@ -321,7 +319,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                         <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-[var(--text-secondary)]" />
                       </span>
 
-                      <span id={hoursId} className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-[var(--text-secondary)] tabular-nums">
                         <span className="free-pool-hours-scale" aria-hidden="true">
                           {capacityScale.map(hour => (
                             <span key={hour}>
@@ -425,7 +423,7 @@ export const FreePoolContainer: React.FC<FreePoolContainerProps> = ({
                   const onlyUser = filteredFreeUsers[0];
                   const matching = onlyUser.role === 'design' ? unassignedByTeam.design : unassignedByTeam.content;
                   return matching.length > 0
-                    ? `${matching.length} matching ${roleLabels[onlyUser.role === 'design' ? 'design' : 'content']} pipeline brief${matching.length === 1 ? '' : 's'} ready to drag or assign.`
+                    ? `${formatCount(matching.length, `matching ${roleLabels[onlyUser.role === 'design' ? 'design' : 'content']} pipeline brief`)} ready to drag or assign.`
                     : `All ${roleLabels[onlyUser.role === 'design' ? 'design' : 'content']} pipeline briefs are currently assigned.`;
                 })()}
               </span>

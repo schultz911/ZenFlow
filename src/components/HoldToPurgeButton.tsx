@@ -38,7 +38,7 @@ export const HoldToPurgeButton: React.FC<HoldToPurgeButtonProps> = ({
     try {
       await confirmRef.current();
     } catch (err) {
-      setTypeFeedback(err instanceof Error ? err.message : 'Purge failed. Please try again.');
+      setTypeFeedback(err instanceof Error ? err.message : 'Purge failed. Try again.');
     } finally {
       setTypeSubmitting(false);
     }

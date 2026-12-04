@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-29T11:50:20.012Z",
+  "generatedAt": "2026-12-04T17:19:00.000Z",
   "title": "Design System: zenFlow",
   "extensions": {
     "colorMeta": {
@@ -813,6 +813,66 @@
           "oklch(82% 0.054 151.33)",
           "oklch(95% 0.016 151.33)"
         ]
+      },
+      "field-border-light": {
+        "role": "neutral",
+        "displayName": "Field Border Light",
+        "canonical": "oklch(61.5% 0.028 258.0)",
+        "tonalRamp": [
+          "oklch(20% 0.015 258)",
+          "oklch(32% 0.020 258)",
+          "oklch(46% 0.025 258)",
+          "oklch(61.5% 0.028 258)",
+          "oklch(72% 0.022 258)",
+          "oklch(82% 0.016 258)",
+          "oklch(90% 0.010 258)",
+          "oklch(96% 0.005 258)"
+        ]
+      },
+      "dark-field-border": {
+        "role": "neutral",
+        "displayName": "Dark Field Border",
+        "canonical": "oklch(55.4% 0.046 257.4)",
+        "tonalRamp": [
+          "oklch(18% 0.020 257)",
+          "oklch(30% 0.032 257)",
+          "oklch(43% 0.040 257)",
+          "oklch(55.4% 0.046 257)",
+          "oklch(68% 0.036 257)",
+          "oklch(79% 0.024 257)",
+          "oklch(89% 0.014 257)",
+          "oklch(95% 0.006 257)"
+        ]
+      },
+      "brand-mark-bg": {
+        "role": "neutral",
+        "displayName": "Brand Mark Obsidian",
+        "canonical": "oklch(19.0% 0.009 264.0)",
+        "tonalRamp": [
+          "oklch(15% 0.008 264)",
+          "oklch(19% 0.009 264)",
+          "oklch(28% 0.012 264)",
+          "oklch(40% 0.014 264)",
+          "oklch(55% 0.014 264)",
+          "oklch(70% 0.012 264)",
+          "oklch(85% 0.008 264)",
+          "oklch(95% 0.004 264)"
+        ]
+      },
+      "dark-brand-mark-bg": {
+        "role": "neutral",
+        "displayName": "Dark Brand Mark Slate",
+        "canonical": "oklch(26.0% 0.022 262.0)",
+        "tonalRamp": [
+          "oklch(16% 0.014 262)",
+          "oklch(26% 0.022 262)",
+          "oklch(36% 0.024 262)",
+          "oklch(48% 0.024 262)",
+          "oklch(62% 0.020 262)",
+          "oklch(75% 0.014 262)",
+          "oklch(87% 0.009 262)",
+          "oklch(95% 0.004 262)"
+        ]
       }
     },
     "typographyMeta": {
@@ -911,6 +971,11 @@
         "name": "reduced-motion",
         "value": "120ms color and opacity; marquee and spinner stopped",
         "purpose": "Preserves immediate state feedback while reducing motion; hold progress uses clipping and scrolling is automatic."
+      },
+      {
+        "name": "dialog-exit",
+        "value": "120ms cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Shorter exit transition for modal dialogs (y: 4px, opacity: 0) compared to 160ms enter."
       }
     ],
     "breakpoints": [
@@ -982,7 +1047,7 @@
       "kind": "card",
       "refersTo": "task-card",
       "description": "Flat bordered task with load, hours, metadata, deadline and a stage action.",
-      "html": "<article class=\"ds-task-card\"><div class=\"ds-card-top\"><div class=\"ds-card-meta\"><svg class=\"ds-grip\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"12\" r=\"1\"/><circle cx=\"9\" cy=\"5\" r=\"1\"/><circle cx=\"9\" cy=\"19\" r=\"1\"/><circle cx=\"15\" cy=\"12\" r=\"1\"/><circle cx=\"15\" cy=\"5\" r=\"1\"/><circle cx=\"15\" cy=\"19\" r=\"1\"/></svg><span class=\"ds-card-dot\"></span><span class=\"ds-card-load\">High</span></div><div class=\"ds-card-hours\"><span class=\"ds-card-est\">4h</span><span class=\"ds-card-timer\">1.5h</span></div></div><div class=\"ds-card-client\"><strong>Acme Health</strong><span>·</span><span>Q4 Brand Launch</span></div><h4 class=\"ds-card-title\">Homepage Hero Narrative &amp; Wireframe Copy</h4><div class=\"ds-card-footer\"><span class=\"ds-card-due\"><svg class=\"ds-due-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/></svg><span>Oct 28</span></span><button type=\"button\" class=\"ds-card-step\"><span>In Review</span><svg class=\"ds-step-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></button></div></article>",
+      "html": "<article class=\"ds-task-card\"><div class=\"ds-card-top\"><div class=\"ds-card-meta\"><svg class=\"ds-grip\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"12\" r=\"1\"/><circle cx=\"9\" cy=\"5\" r=\"1\"/><circle cx=\"9\" cy=\"19\" r=\"1\"/><circle cx=\"15\" cy=\"12\" r=\"1\"/><circle cx=\"15\" cy=\"5\" r=\"1\"/><circle cx=\"15\" cy=\"19\" r=\"1\"/></svg><span class=\"ds-card-dot\"></span><span class=\"ds-card-load\">High</span></div><div class=\"ds-card-hours\"><span class=\"ds-card-est\">4h</span><span class=\"ds-card-timer\">1.5h</span></div></div><div class=\"ds-card-client\"><strong>Acme Health</strong><span>\u00b7</span><span>Q4 Brand Launch</span></div><h4 class=\"ds-card-title\">Homepage Hero Narrative &amp; Wireframe Copy</h4><div class=\"ds-card-footer\"><span class=\"ds-card-due\"><svg class=\"ds-due-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><polyline points=\"12 6 12 12 16 14\"/></svg><span>Oct 28</span></span><button type=\"button\" class=\"ds-card-step\"><span>In Review</span><svg class=\"ds-step-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></button></div></article>",
       "css": ".ds-task-card { width: 248px; padding: 10px; background: var(--surface, #ffffff); border: 1px solid var(--border, #dfe3ea); border-radius: var(--radius-card, 7px); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; transition: border-color 150ms cubic-bezier(0.2, 0.7, 0.2, 1); } .ds-task-card:hover { border-color: #c5ccd8; } .ds-task-card:focus-within { border-color: var(--focus, #1d4ed8); } .ds-card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 11px; } .ds-card-meta, .ds-card-hours { display: inline-flex; align-items: center; gap: 5px; } .ds-grip { width: 13px; height: 13px; color: var(--text-muted, #576375); margin-left: -3px; } .ds-card-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--danger-indicator, oklch(57.7% .245 27.325)); } .ds-card-load { font-weight: 600; color: #b91c1c; } .ds-card-est { color: var(--text-muted, #576375); font-variant-numeric: tabular-nums; font-weight: 500; } .ds-card-timer { padding: 2px 6px; border-radius: 5px; background: var(--accent-soft, #eff4ff); color: var(--accent, #1d4ed8); font-weight: 600; font-variant-numeric: tabular-nums; } .ds-card-client { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; font-size: 11px; color: var(--text-secondary, #525d6e); } .ds-card-client strong { color: var(--text-primary, #121418); font-weight: 600; } .ds-card-title { margin: 0; font-size: 13px; line-height: 1.375; font-weight: 600; color: var(--text-primary, #121418); } .ds-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; padding-top: 6px; font-size: 11px; } .ds-card-due { display: inline-flex; align-items: center; gap: 4px; color: var(--danger, #dc2626); font-weight: 700; font-variant-numeric: tabular-nums; } .ds-due-icon { width: 12px; height: 12px; } .ds-card-step { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border: none; border-radius: 5px; background: var(--surface-subtle, #f2f4f8); color: var(--text-secondary, #525d6e); font-size: 11px; font-weight: 600; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-card-step:hover { background: var(--border, #dfe3ea); color: var(--text-primary, #121418); } .ds-card-step:focus-visible { outline: 2px solid var(--focus, #1d4ed8); outline-offset: 2px; } .ds-step-icon { width: 10px; height: 10px; }"
     },
     {
@@ -1004,7 +1069,7 @@
   ],
   "narrative": {
     "northStar": "Swiss Agency Traffic Ledger",
-    "overview": "zenFlow is built in Operate mode for daily ZenSciences standups, cognitive-load rebalancing, and real-time creative traffic control across Content, Design, and Accounts. Rather than behaving like a decorative kanban board with floating drop-shadow cards and competing pastel pill tags, the interface operates like a ruled Swiss agency production schedule: cool alabaster paper in light mode and deep ink-slate in dark mode, partitioned by crisp 1px structural rules and anchored by tabular numerals.\n\nThe system strips visual noise down to operational signal so a Creative Director or Lead can diagnose overloaded teammates (at least 12 load points), overdue deliverables, and available Free Pool capacity (<3h/day) in under two seconds. Hierarchy comes from sharp 1px ledger frames, hairline column dividers, weight contrast, and strict color discipline—not nested cards, ambient card elevation, or thick colored side-stripes bolted onto rounded boxes.\n\nEvery surface respects full light/dark mode parity through semantic CSS custom properties while preserving the signature `zenFlow` brand mark (`Inter` bold paired with `Dancing Script` for `Flow`). Frosted translucency and elevation shadows are withheld from the core workspace and reserved strictly for transient overlays: the sticky 55px header, dropdown menus, modal dialogs, and floating workspace feedback.",
+    "overview": "zenFlow is built in Operate mode for daily ZenSciences standups, cognitive-load rebalancing, and real-time creative traffic control across Content, Design, and Accounts. Rather than behaving like a decorative kanban board with floating drop-shadow cards and competing pastel pill tags, the interface operates like a ruled Swiss agency production schedule: cool alabaster paper in light mode and deep ink-slate in dark mode, partitioned by crisp 1px structural rules and anchored by tabular numerals.\n\nThe system strips visual noise down to operational signal so a Creative Director or Lead can diagnose overloaded teammates (at least 12 load points), overdue deliverables, and available Free Pool capacity (<3h/day) in under two seconds. Hierarchy comes from sharp 1px ledger frames, hairline column dividers, weight contrast, and strict color discipline\u2014not nested cards, ambient card elevation, or thick colored side-stripes bolted onto rounded boxes.\n\nEvery surface respects full light/dark mode parity through semantic CSS custom properties while preserving the signature `zenFlow` brand mark (`Inter` bold paired with `Dancing Script` for `Flow`). Frosted translucency and elevation shadows are withheld from the core workspace and reserved strictly for transient overlays: the sticky 55px header, dropdown menus, modal dialogs, and floating workspace feedback.",
     "keyCharacteristics": [
       "High-density ruled ledger layout built on 1px hairlines (`--border` / `--border-subtle`) with zero ghost-card shadows on resting workspace surfaces.",
       "Strict semantic color economy: cobalt-blue drives active navigation and primary actions, emerald signals healthy utilization and Free Pool readiness, amber marks review/caution states, and solid vermilion (`#dc2626`) is reserved exclusively for WIP overload and overdue alarms.",
@@ -1015,7 +1080,7 @@
     "rules": [
       {
         "name": "The Vermilion Reserve Rule",
-        "body": "Solid vermilion (`#dc2626`) is strictly reserved for WIP overload (`>=12 pts`), overdue alarms, high-load dots, and destructive actions—never for decorative tags, neutral banners, or standard CTAs.",
+        "body": "Solid vermilion (`#dc2626`) is strictly reserved for WIP overload (`>=12 pts`), overdue alarms, high-load dots, and destructive actions\u2014never for decorative tags, neutral banners, or standard CTAs.",
         "section": "colors"
       },
       {
@@ -1030,7 +1095,7 @@
       },
       {
         "name": "The Inline Metadata Rule",
-        "body": "Compact metadata inside `TeamPipeline` rows and `TaskCard` headers separates items with quiet muted interpuncts (`·`) rather than stacking wrapped bordered pill chips.",
+        "body": "Compact metadata inside `TeamPipeline` rows and `TaskCard` headers separates items with quiet muted interpuncts (`\u00b7`) rather than stacking wrapped bordered pill chips.",
         "section": "typography"
       },
       {
@@ -1060,7 +1125,7 @@
     "donts": [
       "**Don't** add ambient drop shadows (`shadow-sm`, `shadow-md`) to resting workspace surfaces, KPI frames, swimlanes, or task cards (**The Zero Ghost-Card Rule**).",
       "**Don't** add thick colored left or top side-stripes (`border-l-4`) onto rounded cards or ledger panels (**The Clean Perimeter Rule**).",
-      "**Don't** wrap every piece of card metadata (client, project, cognitive load, brand link, deadline) in competing pastel pill badges; use quiet inline typography separated by muted interpuncts (`·`).",
+      "**Don't** wrap every piece of card metadata (client, project, cognitive load, brand link, deadline) in competing pastel pill badges; use quiet inline typography separated by muted interpuncts (`\u00b7`).",
       "**Don't** nest rounded bordered cards inside KPI cells, `TeamPipeline` rows, or swimlane column containers when a 1px hairline rule establishes the boundary.",
       "**Don't** use `Dancing Script` anywhere outside the `Flow` portion of the `zenFlow` brand wordmark.",
       "**Don't** ship hardcoded hex surfaces without matching `:root.dark` tokens or bypass the global `2px solid var(--focus)` keyboard focus ring."

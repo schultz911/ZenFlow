@@ -81,7 +81,7 @@ async function startServer() {
     serveStaticFiles();
   }
 
-  app.use((err: any, _req: Request, res: Response, _next: () => void) => {
+  app.use((err: unknown, _req: Request, res: Response, _next: () => void) => {
     console.error('[Server Error]:', err);
     if (res.headersSent) return;
     res.status(500).json({ error: 'Internal Server Error' });

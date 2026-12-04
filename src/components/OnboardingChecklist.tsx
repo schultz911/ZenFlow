@@ -150,7 +150,7 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         if (!isMountedRef.current || autoWebhookAttemptedRef.current !== userId) return;
         setWebhookNonFatalDone(true);
         setWebhookNotice(
-          err?.message || 'Webhook requires ClickUp admin rights; manual sync remains available.'
+          (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Webhook requires ClickUp admin rights; manual sync remains available.'
         );
       })
       .finally(() => {
@@ -180,27 +180,35 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
   const handleDismiss = () => {
     try {
       localStorage.setItem(`${DISMISS_PREFIX}${currentUser.id}`, 'true');
-    } catch {}
+    } catch { /* Ignore unavailable localStorage */ }
     setDismissed(true);
     setIsExpanded(false);
     onDismiss();
   };
 
-  const handleConnectKey = async (e: React.FormEvent) => {
+  const handleConnectKey = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!apiKeyInput.trim()) return;
+    if (connectingKey) return;
+    if (!apiKeyInput.trim()) {
+      setKeyError('Enter your personal ClickUp API token.');
+      e.currentTarget.querySelector('input')?.focus();
+      return;
+    }
     setConnectingKey(true);
     setKeyError(null);
+    const verificationError = 'Could not verify the ClickUp API token. Check your connection and try again.';
     try {
       const res = await connectClickup(apiKeyInput.trim());
       if (res.success) {
         setApiKeyInput('');
         setIsExpanded(true);
       } else {
-        setKeyError(res.error || 'Could not verify ClickUp API key');
+        setKeyError(res.invalidToken
+          ? 'ClickUp rejected this API token. Generate a new personal token in ClickUp under Settings → Apps → API Token, then try again.'
+          : verificationError);
       }
-    } catch (err: any) {
-      setKeyError(err?.message || 'Could not verify ClickUp API key');
+    } catch {
+      setKeyError(verificationError);
     } finally {
       setConnectingKey(false);
     }
@@ -232,10 +240,10 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         setHasSynced(false);
         setSyncNotice(result.message || 'Sync did not finish');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (syncGenerationRef.current === generation && syncIdentityRef.current.userId === currentUser.id && syncIdentityRef.current.connected) {
         setHasSynced(false);
-        setSyncNotice(err?.message || 'Failed to sync tasks');
+        setSyncNotice((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to sync tasks');
       }
     } finally {
       setSyncingTasks(false);
@@ -253,9 +261,9 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
         setWebhookNonFatalDone(true);
         setWebhookNotice(res.message || 'Webhook requires ClickUp admin rights; manual sync remains active.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setWebhookNonFatalDone(true);
-      setWebhookNotice(err?.message || 'Webhook requires ClickUp admin rights; manual sync remains active.');
+      setWebhookNotice((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Webhook requires ClickUp admin rights; manual sync remains active.');
     } finally {
       setRegisteringWebhook(false);
     }
@@ -417,16 +425,16 @@ export const OnboardingChecklist: React.FC<OnboardingChecklistProps> = ({
               <input
                 type="password"
                 value={apiKeyInput}
-                onChange={e => setApiKeyInput(e.target.value)}
+                onChange={e => { setApiKeyInput(e.target.value); setKeyError(null); }}
                 placeholder="pk_..."
-                aria-label="Personal ClickUp API key"
+                aria-label="Personal ClickUp API token"
                 aria-invalid={Boolean(keyError)}
                 aria-describedby={keyError ? 'onboarding-key-error' : undefined}
                 className="field-control w-48 max-w-full font-mono"
               />
               <button
                 type="submit"
-                disabled={connectingKey || !apiKeyInput.trim()}
+                disabled={connectingKey}
                 className="button-primary shrink-0"
               >
                 {connectingKey ? <><Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /><span>Connecting</span></> : 'Connect'}

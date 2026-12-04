@@ -1,4 +1,5 @@
 import { DialogPanel } from './ui/DialogPanel';
+import { formatCount } from '../utils/format';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { canReturnTaskOnMemberDeletion } from '../domain/taskTransitions';
@@ -82,7 +83,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
       setIsDeleting(false);
       onClose();
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'Failed to delete member. Please try again.');
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete member. Try again.');
       setIsDeleting(false);
     }
   };
@@ -103,7 +104,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
           <DialogPanel aria-label="Delete team member" onClose={requestClose} busy={isDeleting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="delete-user-modal"
@@ -177,22 +178,22 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
                   </p>
                   <p className="wrap-anywhere">
                     Deleting <strong><bdi>{user.name}</bdi></strong> will permanently erase their profile, delete{' '}
-                    <strong className="tabular-nums">{soleDeletedCount}</strong> sole-assigned task{soleDeletedCount === 1 ? '' : 's'}
+                    <strong className="tabular-nums">{formatCount(soleDeletedCount, 'sole-assigned task')}</strong>
                     {returnActiveToPipeline && soleActiveTasks.length > 0 && (
                       <>
-                        , return <strong className="tabular-nums">{soleActiveTasks.length}</strong> sole-assigned active task{soleActiveTasks.length === 1 ? '' : 's'} to Team Pipeline
+                        , return <strong className="tabular-nums">{formatCount(soleActiveTasks.length, 'sole-assigned active task')}</strong> to Team Pipeline
                       </>
                     )}
                     {sharedCount > 0 && (
                       <>
-                        , and unassign them from <strong className="tabular-nums">{sharedCount}</strong> shared task{sharedCount === 1 ? '' : 's'}
+                        , and unassign them from <strong className="tabular-nums">{formatCount(sharedCount, 'shared task')}</strong>
                       </>
                     )}. This action cannot be reversed.
                   </p>
                 </div>
 
                 {soleActiveTasks.length > 0 && (
-                  <label className="flex items-start gap-2.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] cursor-pointer select-none">
+                  <label className="flex items-start gap-2.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs text-[var(--text-primary)] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={returnActiveToPipeline}
@@ -201,7 +202,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
                       className="mt-0.5 rounded border-[var(--border)] h-3.5 w-3.5 shrink-0"
                     />
                     <span>
-                      Return <strong className="tabular-nums">{soleActiveTasks.length}</strong> sole-assigned active task{soleActiveTasks.length === 1 ? '' : 's'} to Team Pipeline instead of permanently deleting them
+                      Return <strong className="tabular-nums">{formatCount(soleActiveTasks.length, 'sole-assigned active task')}</strong> to Team Pipeline instead of permanently deleting them
                     </span>
                   </label>
                 )}
@@ -256,7 +257,7 @@ export const DeleteUserModal: React.FC<DeleteUserModalProps> = ({
                 {isDeleting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Deleting...</span>
+                    <span>Deleting…</span>
                   </>
                 ) : (
                   <>

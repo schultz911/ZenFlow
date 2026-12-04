@@ -7,73 +7,26 @@ import { decryptSecret } from './crypto';
 import { validSignature } from './security';
 import type { WorkspaceRepository } from './store';
 import type { WebhookRegistry } from './webhooks';
+import {
+  sanitizeClickupId,
+  isValidWebhookEndpoint,
+  ZENFLOW_TO_CLICKUP_STATUS,
+  COGNITIVE_LOAD_ESTIMATES_MS,
+  CLICKUP_API,
+  CLICKUP_CACHE_TTL_MS,
+  hashClickupDescription,
+  buildParentClickupMarkdown,
+  type ClickUpTransportResponse,
+  type ClickUpTransport,
+} from './clickupConstants';
 
-const SAFE_CLICKUP_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-function sanitizeClickupId(id: unknown): string | null {
-  if (typeof id !== 'string') return null;
-  const trimmed = id.trim();
-  return SAFE_CLICKUP_ID_RE.test(trimmed) ? encodeURIComponent(trimmed) : null;
-}
-
-function isValidWebhookEndpoint(raw: string, req: Request): boolean {
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === 'https:') return true;
-    const isLocalHost = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
-    if (process.env.NODE_ENV !== 'production' && parsed.protocol === 'http:' && (isLocalHost || parsed.host === req.get('host'))) {
-      return true;
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export interface ClickUpTransportResponse {
-  ok: boolean;
-  status: number;
-  json(): Promise<any>;
-  text(): Promise<string>;
-}
-
-export type ClickUpTransport = (url: string, init?: RequestInit) => Promise<ClickUpTransportResponse>;
-
-export const ZENFLOW_TO_CLICKUP_STATUS: Record<string, string> = {
-  pipeline: 'open',
-  retainer: 'in progress',
-  todo: 'to do',
-  in_progress: 'in progress',
-  in_review: 'internal review',
-  done: 'client review',
-  archived: 'complete',
+export {
+  ZENFLOW_TO_CLICKUP_STATUS,
+  hashClickupDescription,
+  buildParentClickupMarkdown,
+  type ClickUpTransportResponse,
+  type ClickUpTransport,
 };
-
-const COGNITIVE_LOAD_ESTIMATES_MS: Record<string, number> = {
-  low: 12 * 3600 * 1000,
-  medium: 24 * 3600 * 1000,
-  high: 36 * 3600 * 1000,
-};
-
-const CLICKUP_API = 'https://api.clickup.com/api/v2';
-const CLICKUP_CACHE_TTL_MS = 120 * 1000;
-
-export function hashClickupDescription(text: unknown): string {
-  if (typeof text !== 'string') return '';
-  const normalized = text.replace(/\r\n/g, '\n').trim();
-  if (!normalized) return '';
-  return createHash('sha256').update(normalized).digest('hex');
-}
-
-export function buildParentClickupMarkdown(brief?: string, brandGuidelines?: string): string {
-  const sections: string[] = [];
-  if (brief && brief.trim()) {
-    sections.push(`**Brief**\n${brief.trim()}`);
-  }
-  if (brandGuidelines && brandGuidelines.trim()) {
-    sections.push(`**Brand Guidelines**\n${brandGuidelines.trim()}`);
-  }
-  return sections.join('\n\n');
-}
 
 export function buildSubtaskClickupMarkdown(
   team?: string,
@@ -113,7 +66,7 @@ export function buildSubtaskClickupMarkdown(
 export interface CreateClickUpServiceDeps {
   repo: WorkspaceRepository;
   webhookRegistry: WebhookRegistry;
-  broadcastEvent: (type: string, payload: any) => void;
+  broadcastEvent: (type: string, payload: unknown) => void;
   transport?: ClickUpTransport;
   sanitizeString?: (input: unknown, maxLen?: number) => string;
 }
@@ -128,7 +81,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
 
   const MAX_CACHE_ENTRIES = 500;
   const teamIdCache = new Map<string, string>();
-  const apiCache = new Map<string, { data: any; expiresAt: number }>();
+  const apiCache = new Map<string, { data: unknown; expiresAt: number }>();
 
   const tokenCacheKey = (token: string): string =>
     createHash('sha256').update(token).digest('hex').slice(0, 16);
@@ -146,7 +99,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
     activeWebhookEndpoint = latest?.endpoint || null;
   };
 
-  const getFromCache = (key: string): any | null => {
+  const getFromCache = (key: string): unknown | null => {
     const entry = apiCache.get(key);
     if (!entry) return null;
     if (Date.now() > entry.expiresAt) {
@@ -156,7 +109,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
     return entry.data;
   };
 
-  const setCache = (key: string, data: any, ttlMs: number = CLICKUP_CACHE_TTL_MS) => {
+  const setCache = (key: string, data: unknown, ttlMs: number = CLICKUP_CACHE_TTL_MS) => {
     const now = Date.now();
     if (apiCache.size >= MAX_CACHE_ENTRIES) {
       for (const [k, v] of apiCache.entries()) {
@@ -413,7 +366,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
     if (!token) return;
 
     try {
-      const desiredSubMarkdown = buildSubtaskClickupMarkdown(task.team, task.disciplineMetadata as any, link);
+      const desiredSubMarkdown = buildSubtaskClickupMarkdown(task.team, task.disciplineMetadata as Record<string, unknown> | undefined, link);
       if (desiredSubMarkdown) {
         const result = await pushSafeDescription({
           clickupId,
@@ -477,7 +430,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
     const safeTaskId = task.clickupTaskId ? sanitizeClickupId(task.clickupTaskId) : null;
     if (safeTaskId) {
       try {
-        const updatePayload: any = {
+        const updatePayload: Record<string, unknown> = {
           name: task.title,
           status: clickupStatus,
         };
@@ -518,7 +471,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         }
 
         const hasParentSpecs = Boolean(task.parentTaskId);
-        const subMarkdown = buildSubtaskClickupMarkdown(task.team, task.disciplineMetadata as any, task.contentDocLink);
+        const subMarkdown = buildSubtaskClickupMarkdown(task.team, task.disciplineMetadata as Record<string, unknown> | undefined, task.contentDocLink);
         if (includeSpecsSync || (subMarkdown && !task.lastSyncedClickupDescHash)) {
           const desiredDesc = hasParentSpecs
             ? subMarkdown
@@ -606,12 +559,12 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
 
     try {
       const hasParentSpecs = Boolean(task.parentTaskId);
-      const subMarkdown = buildSubtaskClickupMarkdown(task.team, task.disciplineMetadata as any, task.contentDocLink);
+      const subMarkdown = buildSubtaskClickupMarkdown(task.team, task.disciplineMetadata as Record<string, unknown> | undefined, task.contentDocLink);
       const initialDesc = hasParentSpecs
         ? subMarkdown
         : [buildParentClickupMarkdown(task.description, task.brandGuidelines), subMarkdown].filter(Boolean).join('\n\n');
 
-      const createPayload: any = {
+      const createPayload: Record<string, unknown> = {
         name: task.title,
         description: initialDesc || '',
         status: clickupStatus,
@@ -787,11 +740,27 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
     }
   };
 
+  interface ClickUpHistoryItem {
+    field?: string;
+    after?: string | number | { status?: string; id?: string | number };
+    before?: string | number | { status?: string; id?: string | number };
+    data?: Record<string, unknown>;
+  }
+  interface ClickUpTaskPayload {
+    status?: { status?: string };
+    assignees?: Array<{ id?: string | number }>;
+    time_spent?: string | number;
+    due_date?: string | number | null;
+    description?: string;
+    text_content?: string;
+    name?: string;
+  }
+
   const processWebhookEvent = async (params: {
     taskId: string;
     eventType: string;
-    historyItems: any[];
-    rawBody: any;
+    historyItems: ClickUpHistoryItem[];
+    rawBody: Record<string, unknown>;
     ip?: string;
   }): Promise<void> => {
     const { taskId, eventType, historyItems, rawBody, ip } = params;
@@ -829,7 +798,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
       return;
     }
 
-    let clickupTaskData: any = null;
+    let clickupTaskData: ClickUpTaskPayload | null = null;
     const assignees = getTaskAssigneeIds(existingTask);
     const assignedUser = assignees[0] ? store.users.find(u => u.id === assignees[0]) : undefined;
     const token = resolveToken(assignedUser);
@@ -853,12 +822,12 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
 
     const expectedClickupStatus = ZENFLOW_TO_CLICKUP_STATUS[existingTask.status] || 'to do';
     let cuStatusRaw: string | null = null;
-    const statusItem = historyItems.find((h: any) => h.field === 'status');
+    const statusItem = historyItems.find(h => h.field === 'status');
     if (statusItem?.after) {
       cuStatusRaw =
         typeof statusItem.after === 'string'
           ? statusItem.after.toLowerCase().trim()
-          : (statusItem.after?.status || '').toLowerCase().trim();
+          : (typeof statusItem.after === 'object' && statusItem.after ? statusItem.after.status || '' : '').toLowerCase().trim();
     } else if (clickupTaskData?.status?.status) {
       cuStatusRaw = (clickupTaskData.status.status || '').toLowerCase().trim();
     }
@@ -871,7 +840,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
       assignees.map(id => store.users.find(u => u.id === id)?.clickupUserId).filter((v): v is string => Boolean(v))
     );
     let cuAssigneeId: string | null = null;
-    const assigneeItem = historyItems.find((h: any) => h.field === 'assignee');
+    const assigneeItem = historyItems.find(h => h.field === 'assignee');
     if (assigneeItem?.after) {
       cuAssigneeId =
         typeof assigneeItem.after === 'object'
@@ -912,7 +881,7 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
       return;
     }
 
-    const timeItem = historyItems.find((h: any) => h.field === 'time_spent' || h.field === 'time_tracked');
+    const timeItem = historyItems.find(h => h.field === 'time_spent' || h.field === 'time_tracked');
     if (timeItem?.after !== undefined) {
       const parsedMs = Number(timeItem.after);
       if (!isNaN(parsedMs) && parsedMs > (existingTask.inProgressDurationMs || 0)) {
@@ -947,8 +916,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         }
         const userData = await userRes.json();
         return res.json({ valid: true, user: userData.user });
-      } catch (err: any) {
-        return res.status(502).json({ valid: false, error: err?.message || 'ClickUp verification failed' });
+      } catch (err: unknown) {
+        return res.status(502).json({ valid: false, error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'ClickUp verification failed' });
       }
     });
 
@@ -972,8 +941,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         const payload = { spaces: data.spaces || [] };
         setCache(cacheKey, payload);
         return res.json(payload);
-      } catch (err: any) {
-        return res.status(502).json({ error: err?.message || 'Failed fetching spaces' });
+      } catch (err: unknown) {
+        return res.status(502).json({ error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed fetching spaces' });
       }
     });
 
@@ -1001,8 +970,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         const space = await createRes.json();
         invalidateCache('spaces:');
         return res.json({ space });
-      } catch (err: any) {
-        return res.status(502).json({ error: err?.message || 'Failed creating space' });
+      } catch (err: unknown) {
+        return res.status(502).json({ error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed creating space' });
       }
     });
 
@@ -1036,8 +1005,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         const payload = { members: Array.from(membersMap.values()) };
         setCache(cacheKey, payload);
         return res.json(payload);
-      } catch (err: any) {
-        return res.status(502).json({ error: err?.message || 'Failed fetching members' });
+      } catch (err: unknown) {
+        return res.status(502).json({ error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed fetching members' });
       }
     });
 
@@ -1060,8 +1029,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         const payload = { folders: fData.folders || [], folderlessLists: lData.lists || [] };
         setCache(cacheKey, payload);
         return res.json(payload);
-      } catch (err: any) {
-        return res.status(502).json({ error: err?.message || 'Failed loading folders and lists' });
+      } catch (err: unknown) {
+        return res.status(502).json({ error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed loading folders and lists' });
       }
     });
 
@@ -1077,16 +1046,16 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
       if (cached) return res.json(cached);
 
       try {
-        let taskTypeField: any = null;
-        let options: any[] = [];
+        let taskTypeField: Record<string, unknown> | null = null;
+        let options: Array<{ id: string; name: string; orderindex?: number }> = [];
         if (safeListId) {
           const fRes = await transport(`${CLICKUP_API}/list/${safeListId}/field`, { headers: { Authorization: token } });
           if (fRes.ok) {
             const data = await fRes.json();
-            const match = (data.fields || []).find((f: any) => /task\s*type/i.test(f.name || ''));
+            const match = (data.fields || []).find((f: { name?: string; id?: string; type_config?: { options?: Array<{ id?: string | number; name?: string; label?: string; color?: string; orderindex?: number }> } }) => /task\s*type/i.test(f.name || ''));
             if (match) {
               taskTypeField = { id: match.id, name: match.name };
-              options = (match.type_config?.options || []).map((o: any) => ({
+              options = (match.type_config?.options || []).map((o: { id?: string | number; name?: string; label?: string; color?: string; orderindex?: number }) => ({
                 id: String(o.id),
                 name: o.name || o.label || String(o.id),
                 color: o.color,
@@ -1097,8 +1066,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         const payload = { taskTypeField, options };
         setCache(cacheKey, payload);
         return res.json(payload);
-      } catch (err: any) {
-        return res.status(502).json({ error: err?.message || 'Failed fetching custom fields' });
+      } catch (err: unknown) {
+        return res.status(502).json({ error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed fetching custom fields' });
       }
     });
 
@@ -1125,8 +1094,8 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
         const list = await createRes.json();
         if (safeSpaceId) invalidateCache(`folders:${safeSpaceId}`);
         return res.json({ list });
-      } catch (err: any) {
-        return res.status(502).json({ error: err?.message || 'Failed creating list' });
+      } catch (err: unknown) {
+        return res.status(502).json({ error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed creating list' });
       }
     });
 
@@ -1267,9 +1236,9 @@ export function createClickUpService(deps: CreateClickUpServiceDeps) {
             endpoint: reg.endpoint,
             message: 'ClickUp webhook registered',
           };
-        } catch (err: any) {
+        } catch (err: unknown) {
           outcomeStatus = 502;
-          outcomeBody = { error: err?.message || 'Failed registering webhook' };
+          outcomeBody = { error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed registering webhook' };
         }
       })();
 

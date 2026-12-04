@@ -1,8 +1,9 @@
 import type { FirebaseApp } from 'firebase/app';
+import type { Auth, User as FirebaseUser } from 'firebase/auth';
 import appletConfig from '../../firebase-applet-config.json';
 
 // Default config loaded from firebase-applet-config.json or Vite environment variables
-const localConfig: Record<string, any> = appletConfig || {};
+const localConfig: Record<string, string | undefined> = (appletConfig || {}) as Record<string, string | undefined>;
 
 export const firebaseConfig = {
   apiKey: (import.meta.env.VITE_FIREBASE_API_KEY as string) || localConfig.apiKey || '',
@@ -15,9 +16,9 @@ export const firebaseConfig = {
 };
 
 let appInstance: FirebaseApp | null = null;
-let authInstance: any = null;
+let authInstance: Auth | null = null;
 
-export async function getFirebaseAuth(): Promise<any> {
+export async function getFirebaseAuth(): Promise<Auth | null> {
   if (authInstance) return authInstance;
   if (firebaseConfig.apiKey && firebaseConfig.projectId) {
     try {
@@ -57,9 +58,9 @@ export async function signInWithGoogle(): Promise<{ email: string; name: string;
       name: result.user.displayName || result.user.email?.split('@')[0] || 'Member',
       photoURL: result.user.photoURL || undefined,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[Firebase Auth Error]:', err);
-    const code = err?.code || '';
+    const code = (err as { code?: string })?.code || '';
     const currentHost = typeof window !== 'undefined' ? window.location.hostname : 'current domain';
 
     if (code === 'auth/unauthorized-domain') {
@@ -86,11 +87,11 @@ export async function signInWithGoogle(): Promise<{ email: string; name: string;
     if (code === 'auth/cancelled-popup-request') {
       throw new Error('Sign-in cancelled: Multiple popup requests were initiated simultaneously.');
     }
-    throw new Error(err?.message || `Google authentication failed (${code || 'unknown error'}). Please try again.`);
+    throw new Error((err instanceof Error ? err.message : undefined) || `Google authentication failed (${code || 'unknown error'}). Try again.`);
   }
 }
 
-export async function onFirebaseAuthStateChanged(callback: (user: any) => void): Promise<() => void> {
+export async function onFirebaseAuthStateChanged(callback: (user: FirebaseUser | null) => void): Promise<() => void> {
   const auth = await getFirebaseAuth();
   if (!auth) {
     callback(null);

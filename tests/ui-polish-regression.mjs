@@ -44,7 +44,7 @@ try {
   const lane = desktop.locator('#swimlane-u-fixture-0');
   await lane.waitFor({ state: 'hidden' });
   await desktop.getByRole('button', { name: /Free Pool.*under 3h today/i }).click();
-  await desktop.getByRole('button', { name: /Jump to Campaign Team Member 0/ }).click();
+  await desktop.getByRole('button', { name: /^Campaign Team Member 0 With a Long Display Name/ }).click();
   await lane.waitFor({ state: 'visible' });
   await desktop.waitForFunction(() => document.activeElement?.id === 'swimlane-u-fixture-0');
   assert.equal(await desktop.getByRole('checkbox', { name: 'Members with work' }).isChecked(), true);

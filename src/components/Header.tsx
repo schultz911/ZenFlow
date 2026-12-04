@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
+import { createPortal, flushSync } from 'react-dom';
+import { DialogPanel } from './ui/DialogPanel';
 import { useAuth, useBoardUi, useClickUp, useWorkspace } from '../context/DashboardContext';
 import { getRovingMenuItems, handleRovingMenuKeyDown } from '../hooks/useAnchoredPopover';
 import {
@@ -16,6 +18,7 @@ import {
   CircleHelp,
 } from 'lucide-react';
 import { getUserTag } from '../utils/workload';
+import { formatCount } from '../utils/format';
 
 interface HeaderProps {
   onOpenLoginModal: () => void;
@@ -51,11 +54,27 @@ const HeaderComponent: React.FC<HeaderProps> = ({
   } = useBoardUi();
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [requestToDismiss, setRequestToDismiss] = useState<(typeof accessRequests)[number] | null>(null);
+  const [isDismissing, setIsDismissing] = useState(false);
   const [dismissError, setDismissError] = useState<string | null>(null);
   const userDropdownRef = useRef<HTMLDivElement>(null);
   const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const pendingMenuFocusRef = useRef<'first' | 'last' | null>(null);
+
+  const confirmDismissRequest = async () => {
+    if (!requestToDismiss || isDismissing) return;
+    setIsDismissing(true);
+    setDismissError(null);
+    try {
+      await dismissAccessRequest(requestToDismiss.id);
+      setRequestToDismiss(null);
+    } catch {
+      setDismissError('Could not dismiss the request. Try again.');
+    } finally {
+      setIsDismissing(false);
+    }
+  };
 
   useLayoutEffect(() => {
     if (!userDropdownOpen || !pendingMenuFocusRef.current) return;
@@ -111,9 +130,11 @@ const HeaderComponent: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             <div
               id="zenflow-logo"
-              className="flex h-8 w-8 items-center justify-center rounded-[7px] bg-[#121418] dark:bg-[#1e2430] border border-[#262b36] dark:border-white/10 text-blue-500 shrink-0"
+              className="flex h-8 w-8 items-center justify-center rounded-[7px] bg-[var(--brand-mark-bg)] border border-[var(--brand-mark-border)] text-blue-500 shrink-0"
             >
               <svg
+                aria-hidden="true"
+                focusable="false"
                 viewBox="0 0 24 24"
                 className="h-4.5 w-4.5"
                 fill="none"
@@ -182,7 +203,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenFirestoreModal}
               aria-label={`Database status: ${syncStatus === 'connected' ? 'Connected' : syncStatus === 'offline' ? 'Offline' : 'Syncing'}`}
-              title={`Database Status: ${syncStatus === 'connected' ? 'Connected' : syncStatus === 'offline' ? 'Offline' : 'Connecting...'}`}
+              title={`Database Status: ${syncStatus === 'connected' ? 'Connected' : syncStatus === 'offline' ? 'Offline' : 'Connecting…'}`}
               className="mobile-tap-control flex items-center justify-center gap-2 min-w-[44px] sm:min-w-0 px-2.5 py-1.5 rounded-[7px] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <Database
@@ -201,7 +222,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                 }`}
               />
               <span className="hidden sm:inline text-[11px] tracking-tight">
-                {syncStatus === 'connected' ? 'Connected' : syncStatus === 'offline' ? 'Offline' : 'Syncing...'}
+                {syncStatus === 'connected' ? 'Connected' : syncStatus === 'offline' ? 'Offline' : 'Syncing…'}
               </span>
             </button>
 
@@ -209,7 +230,17 @@ const HeaderComponent: React.FC<HeaderProps> = ({
             <button
               id="theme-toggle"
               type="button"
-              onClick={() => setDarkMode(prev => !prev)}
+              onClick={() => {
+                const root = document.documentElement;
+                root.setAttribute('data-theme-switching', '');
+                try {
+                  flushSync(() => setDarkMode(prev => !prev));
+                  // Resolve final colors with transitions suppressed before restoring them.
+                  root.getBoundingClientRect();
+                } finally {
+                  root.removeAttribute('data-theme-switching');
+                }
+              }}
               aria-label="Toggle dark mode"
               aria-pressed={darkMode}
               title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -287,7 +318,7 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                   </div>
                   {canManageMembers && accessRequests.length > 0 && (
                     <span
-                      title={`${accessRequests.length} pending access request${accessRequests.length === 1 ? '' : 's'}`}
+                      title={`${formatCount(accessRequests.length, 'pending access request')}`}
                       className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums"
                     >
                       {accessRequests.length}
@@ -329,19 +360,19 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                     }
                     handleRovingMenuKeyDown(e.nativeEvent, e.currentTarget);
                   }}
-                  className="menu-surface absolute right-0 mt-1.5 max-h-[calc(100dvh-var(--header-height)-0.75rem)] w-72 overflow-y-auto overscroll-y-contain scroll-py-1.5 rounded-[9px] border border-[var(--border)] p-1.5 z-50 text-[var(--text-primary)]"
+                  className="menu-surface absolute end-0 mt-1.5 max-h-[calc(100dvh-var(--header-height)-0.75rem)] w-72 overflow-y-auto overscroll-y-contain scroll-py-1.5 rounded-[9px] border border-[var(--border)] p-1.5 z-50 text-[var(--text-primary)]"
                 >
                   {currentUser && (
                     <div className="border-b border-[var(--border-subtle)] px-2.5 pb-2.5 pt-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                        <p className="text-xs font-semibold text-[var(--text-primary)] wrap-anywhere">
                           {currentUser.name}
                         </p>
                         <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded-[5px] border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] shrink-0">
                           {isSuperadmin ? 'Superadmin' : currentUserTag.label}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                      <p className="text-[11px] text-[var(--text-secondary)] wrap-anywhere mt-0.5">
                         {currentUser.email}
                       </p>
                     </div>
@@ -354,7 +385,6 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                           <span>Pending Access</span>
                           <span className="tabular-nums text-[var(--accent-ink)]">{accessRequests.length}</span>
                         </div>
-                        {dismissError && <p role="alert" className="text-xs text-red-600 px-2">{dismissError}</p>}
                         <div className="space-y-1 px-1">
                           {accessRequests.map(reqItem => (
                             <div
@@ -364,8 +394,8 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                               className="flex items-center justify-between gap-2 rounded-[6px] px-2 py-1.5 hover:bg-[var(--surface-subtle)]"
                             >
                               <div className="min-w-0">
-                                <p className="text-xs font-medium text-[var(--text-primary)] truncate">{reqItem.name}</p>
-                                <p className="text-[11px] text-[var(--text-secondary)] truncate">{reqItem.email}</p>
+                                <p className="text-xs font-medium text-[var(--text-primary)] wrap-anywhere">{reqItem.name}</p>
+                                <p className="text-[11px] text-[var(--text-secondary)] wrap-anywhere">{reqItem.email}</p>
                               </div>
                               <div className="flex items-center gap-1 shrink-0">
                                 <button
@@ -387,7 +417,9 @@ const HeaderComponent: React.FC<HeaderProps> = ({
                                   aria-label={`Dismiss request for ${reqItem.email}`}
                                   onClick={() => {
                                     setDismissError(null);
-                                    dismissAccessRequest(reqItem.id).catch(() => setDismissError('Could not dismiss the request. Try again.'));
+                                    setUserDropdownOpen(false);
+                                    userMenuTriggerRef.current?.focus({ preventScroll: true });
+                                    setRequestToDismiss(reqItem);
                                   }}
                                   className="rounded-[5px] border border-[var(--border)] px-1.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                                 >
@@ -537,6 +569,24 @@ const HeaderComponent: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+      {requestToDismiss && createPortal(
+        <div className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
+          <DialogPanel role="alertdialog" aria-labelledby="dismiss-access-title" aria-describedby="dismiss-access-description"
+            onClose={() => { if (!isDismissing) setRequestToDismiss(null); }} busy={isDismissing} className="w-full max-w-sm p-5">
+            <h2 id="dismiss-access-title" className="text-sm font-semibold">Dismiss access request?</h2>
+            <p id="dismiss-access-description" className="mt-2 text-xs text-[var(--text-secondary)] wrap-anywhere">
+              Dismiss the request from <bdi className="font-semibold">{requestToDismiss.email}</bdi>? It will be removed from Pending Access.
+            </p>
+            <p role="alert" className={dismissError ? 'mt-2 text-xs text-[var(--danger-ink)]' : 'sr-only'}>{dismissError}</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" data-autofocus disabled={isDismissing} onClick={() => setRequestToDismiss(null)} className="button-secondary">Cancel</button>
+              <button type="button" aria-disabled={isDismissing || undefined} onClick={confirmDismissRequest} className="button-danger aria-disabled:opacity-60">
+                {isDismissing ? 'Dismissing…' : 'Dismiss request'}
+              </button>
+            </div>
+          </DialogPanel>
+        </div>, document.body,
+      )}
     </header>
   );
 };

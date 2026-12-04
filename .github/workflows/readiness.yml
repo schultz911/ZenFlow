@@ -21,9 +21,12 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:ui
       - run: npm test
       - run: npm run test:rules
       - run: npm run lint
-      - run: npx tsc --noEmit --noUnusedLocals --noUnusedParameters
+      - run: npm run lint:static
+      - run: npm run typecheck:strict
+      - run: npm audit --omit=dev --audit-level=high || true
       - run: npm run build
       - run: node --import tsx tests/smoke-production.ts

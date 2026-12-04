@@ -263,7 +263,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
         <DialogPanel aria-label="Assign task" onClose={requestClose} busy={isSubmitting}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
+          exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
           transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
           onClick={e => e.stopPropagation()}
           className="assignment-dialog relative w-full max-w-5xl my-auto flex flex-col overflow-hidden"
@@ -289,7 +289,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
           </div>
 
           <form onSubmit={handleSubmit} className="assignment-form flex flex-col flex-1 min-h-0">
-            <div className="assignment-form-body p-4 overflow-y-auto flex-1 space-y-3.5">
+            <div className="assignment-form-body p-4 overflow-y-auto overscroll-contain flex-1 space-y-3.5">
               {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved assignment" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
 
               {/* Task Snapshot */}
@@ -339,7 +339,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                       </div>
                       <div ref={candidateScrollRef} onScroll={updateCandidateRange} role="region"
                         aria-label="Eligible candidates" aria-describedby="assignment-candidate-range" tabIndex={0}
-                        className="relative max-h-[min(50dvh,27rem)] overflow-y-auto divide-y border-y divide-[var(--border-subtle)] border-[var(--border-subtle)]">
+                        className="relative max-h-[min(50dvh,27rem)] overflow-y-auto overscroll-contain divide-y border-y divide-[var(--border-subtle)] border-[var(--border-subtle)]">
                         {memberChoices.map(({ user, hours, load }) => {
                           const lead = user.isCreativeDirector ? null : user.creativeDirectorId
                             ? creativeDirectors.find(director => director.id === user.creativeDirectorId)?.name || 'Team'
@@ -539,7 +539,7 @@ export const TaskAssignmentModal: React.FC<TaskAssignmentModalProps> = ({
                 className="button-primary"
               >
                 {isSubmitting
-                  ? 'Saving...'
+                  ? 'Saving…'
                   : selectedUserId
                     ? keepInPipeline
                       ? 'Assign in Pipeline'

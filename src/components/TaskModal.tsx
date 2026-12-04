@@ -519,9 +519,9 @@ export const TaskModal: React.FC<TaskModalProps> = ({
         });
       }
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setSubmitError(err?.message || 'Failed to save task');
+      setSubmitError((err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Failed to save task');
     } finally {
       setIsSubmitting(false);
     }
@@ -544,7 +544,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
           <DialogPanel aria-label="Task details" onClose={requestClose} busy={isSubmitting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="task-modal"
@@ -914,7 +914,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                               }}
                               className="field-control sm:!py-1 sm:!text-[11px] pr-7 cursor-pointer"
                             >
-                              <option value="">+ Co-assign teammate...</option>
+                              <option value="">+ Co-assign teammate…</option>
                               {eligibleUsers
                                 .filter(u => !assigneeIds.includes(u.id))
                                 .map(u => (
@@ -1240,7 +1240,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     value={description}
                     readOnly={!canEdit}
                     onChange={e => setDescription(e.target.value)}
-                    placeholder="Campaign brief, objectives, audience, and core context..."
+                    placeholder="Campaign brief, objectives, audience, and core context…"
                     rows={4}
                     className="field-control resize-y"
                   />
@@ -1440,7 +1440,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                     disabled={isSubmitting}
                     className="button-primary"
                   >
-                    <span>{isSubmitting ? 'Saving...' : taskToEdit ? 'Save Changes' : 'Create Task'}</span>
+                    <span>{isSubmitting ? 'Saving…' : taskToEdit ? 'Save Changes' : 'Create Task'}</span>
                   </button>
                 )}
               </div>

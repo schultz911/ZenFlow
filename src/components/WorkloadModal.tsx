@@ -59,7 +59,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
           <DialogPanel aria-label="Member workload" onClose={onClose} busy={false}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="workload-breakdown-modal"
@@ -89,7 +89,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                       {getUserTag(user).label}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] truncate">{user.email}</p>
+                  <p className="text-[11px] text-[var(--text-secondary)] wrap-anywhere">{user.email}</p>
                 </div>
               </div>
               <button
@@ -102,7 +102,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto flex-1 space-y-4">
+            <div className="p-5 overflow-y-auto overscroll-contain flex-1 space-y-4">
               {/* Workload Score Ledger Frame */}
               <div className="ledger-frame">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 bg-[var(--surface)]">
@@ -165,7 +165,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                           ? '!bg-[var(--accent)]'
                           : '!bg-[var(--success-indicator)]'
                       }`}
-                      style={{ width: `${workload.progressPercent}%` }}
+                      style={{ transform: `scaleX(${workload.progressPercent / 100})` }}
                     />
                   </div>
                 </div>
@@ -415,7 +415,7 @@ export const WorkloadModal: React.FC<WorkloadModalProps> = ({
                 onClick={onClose}
                 className="button-primary"
               >
-                Close Breakdown
+                Close breakdown
               </button>
             </div>
           </DialogPanel>

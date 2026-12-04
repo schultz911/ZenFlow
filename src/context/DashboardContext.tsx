@@ -10,6 +10,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import {
   User,
   Task,
+  ParentTask,
   Role,
   RoleFilter,
   CognitiveLoad,
@@ -159,7 +160,7 @@ export interface WorkspaceContextValue {
     clickupTaskType?: string;
     clickupTaskTypeId?: string;
     clickupTaskTypeFieldId?: string;
-  }) => Promise<{ parentTask: any; tasks: Task[] }>;
+  }) => Promise<{ parentTask: ParentTask; tasks: Task[] }>;
   createTask: (data: {
     userId?: string;
     assigneeIds?: string[];
@@ -512,34 +513,39 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       onEvent: (event: RealtimeEvent) => {
         const { type, payload } = event;
         if (type === 'user_created') {
+          const created = payload as User;
           setUsers(prev => {
             const map = new Map(prev.map(u => [u.id, u]));
-            map.set(payload.id, payload);
+            map.set(created.id, created);
             return Array.from(map.values());
           });
         } else if (type === 'user_updated') {
-          setUsers(prev => prev.map(u => (u.id === payload.id ? payload : u)));
-          setCurrentUser(prev => (prev?.id === payload.id ? payload : prev));
+          const updated = payload as User;
+          setUsers(prev => prev.map(u => (u.id === updated.id ? updated : u)));
+          setCurrentUser(prev => (prev?.id === updated.id ? updated : prev));
         } else if (type === 'user_deleted') {
-          const deletedUserId = payload.id;
+          const deletedUserId = (payload as { id: string }).id;
           setUsers(prev => prev.filter(u => u.id !== deletedUserId));
           setTasks(prev => removeUserFromTaskList(prev, deletedUserId).keptTasks);
           setCurrentUser(prev => (prev?.id === deletedUserId ? null : prev));
         } else if (type === 'task_created') {
+          const createdTask = payload as Task;
           setTasks(prev => {
             const map = new Map<string, Task>();
             for (const t of prev) map.set(t.id, t);
-            map.set(payload.id, payload);
+            map.set(createdTask.id, createdTask);
             return Array.from(map.values());
           });
         } else if (type === 'task_updated') {
+          const updatedTask = payload as Task;
           setTasks(prev => {
             const map = new Map(prev.map(t => [t.id, t]));
-            map.set(payload.id, payload);
+            map.set(updatedTask.id, updatedTask);
             return Array.from(map.values());
           });
         } else if (type === 'task_deleted') {
-          setTasks(prev => prev.filter(t => t.id !== payload.id));
+          const deletedId = (payload as { id: string }).id;
+          setTasks(prev => prev.filter(t => t.id !== deletedId));
         } else if (type === 'tasks_reordered') {
           setTasks(prev => {
             const map = new Map(prev.map(t => [t.id, t]));
@@ -547,8 +553,9 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
             return Array.from(map.values());
           });
         } else if (type === 'sync_all') {
-          if (payload.users) setUsers(Array.from(new Map((payload.users as User[]).map(u => [u.id, u])).values()));
-          if (payload.tasks) setTasks(Array.from(new Map((payload.tasks as Task[]).map(t => [t.id, t])).values()));
+          const snapshot = payload as { users?: User[]; tasks?: Task[] };
+          if (snapshot.users) setUsers(Array.from(new Map(snapshot.users.map(u => [u.id, u])).values()));
+          if (snapshot.tasks) setTasks(Array.from(new Map(snapshot.tasks.map(t => [t.id, t])).values()));
           fetchAccessRequests();
         } else if (type === 'access_request_created' && canManageMembersPolicy(currentUserRef.current)) {
           const reqItem = payload as AccessRequest;
@@ -603,10 +610,10 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           allowed: false as const,
           error: data.error || `Unable to submit access request (${res.status})`,
         };
-      } catch (err: any) {
+      } catch (err: unknown) {
         return {
           allowed: false as const,
-          error: err?.message || 'Unable to submit access request',
+          error: (err instanceof Error ? (err instanceof Error ? err.message : String(err)) : undefined) || 'Unable to submit access request',
         };
       }
     },
@@ -633,7 +640,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         setAccessRequests([]);
         setIsLoading(false);
         setCurrentUser(null);
-        try { localStorage.removeItem(USER_SESSION_KEY); } catch {}
+        try { localStorage.removeItem(USER_SESSION_KEY); } catch { /* Ignore unavailable localStorage */ }
         setIsAuthChecking(false);
         return;
       }
@@ -642,7 +649,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (!email) {
         await signOutFirebase();
         setCurrentUser(null);
-        try { localStorage.removeItem(USER_SESSION_KEY); } catch {}
+        try { localStorage.removeItem(USER_SESSION_KEY); } catch { /* Ignore unavailable localStorage */ }
         setAuthError('Google Account has no email address.');
         setIsAuthChecking(false);
         return;
@@ -663,10 +670,10 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           const payload = await res.json().catch(() => ({}));
           sessionError = payload.error || `Authentication verification failed (${res.status})`;
         }
-      } catch (e: any) {
+      } catch (e: unknown) {
         console.warn('[Auth] Server verify-email failed:', e);
         if (e instanceof UnregisteredMemberError) notRegistered = true;
-        else sessionError = e?.message || 'Unable to verify Google session with server';
+        else sessionError = (e instanceof Error ? e.message : undefined) || 'Unable to verify Google session with server';
       }
 
       if (!isMounted || revision !== authRevision || isManualLoginRef.current) return;
@@ -687,7 +694,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
         await signOutFirebase();
         setCurrentUser(null);
-        try { localStorage.removeItem(USER_SESSION_KEY); } catch {}
+        try { localStorage.removeItem(USER_SESSION_KEY); } catch { /* Ignore unavailable localStorage */ }
         setAuthError(finalError);
       }
       setIsAuthChecking(false);
@@ -757,7 +764,7 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
     setAccessRequestNotice(null);
     setTasks([]);
     clearApiSession().catch(() => {});
-    try { localStorage.removeItem(USER_SESSION_KEY); } catch {}
+    try { localStorage.removeItem(USER_SESSION_KEY); } catch { /* Ignore unavailable localStorage */ }
     signOutFirebase().catch(() => {});
   }, []);
 
@@ -838,8 +845,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
           setUsers(prev => prev.filter(u => u.id !== data.deletedSourceUserId));
         }
         return { success: true, remappedCount: data.remappedCount || 0 };
-      } catch (err: any) {
-        return { success: false, remappedCount: 0, error: err.message || 'Network error remapping tasks' };
+      } catch (err: unknown) {
+        return { success: false, remappedCount: 0, error: (err instanceof Error ? err.message : String(err)) || 'Network error remapping tasks' };
       }
     },
     []
@@ -1325,8 +1332,8 @@ export const DashboardProvider: React.FC<{ children: ReactNode }> = ({ children 
       await fetchState();
       await refreshFirestoreStatus();
       return data;
-    } catch (err: any) {
-      return { success: false, message: err.message || 'Sync failed' };
+    } catch (err: unknown) {
+      return { success: false, message: (err instanceof Error ? err.message : String(err)) || 'Sync failed' };
     }
   }, [fetchState, refreshFirestoreStatus]);
 

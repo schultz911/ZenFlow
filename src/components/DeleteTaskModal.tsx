@@ -41,7 +41,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
       setIsDeleting(false);
       onClose();
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'The task could not be updated. Please try again.');
+      setDeleteError(err instanceof Error ? err.message : 'The task could not be updated. Try again.');
       setIsDeleting(false);
     }
   };
@@ -62,7 +62,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
           <DialogPanel aria-label="Delete task" aria-describedby={descriptionId} onClose={onClose} busy={isDeleting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="delete-task-modal"
@@ -96,7 +96,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
                   <dt className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Task Name
                   </dt>
-                  <dd className="text-xs font-semibold text-[var(--text-primary)] mt-0.5 line-clamp-2">
+                  <dd className="text-xs font-semibold text-[var(--text-primary)] mt-0.5 wrap-anywhere">
                     {task.title}
                   </dd>
                   {task.isSubtask && (
@@ -150,7 +150,7 @@ export const DeleteTaskModal: React.FC<DeleteTaskModalProps> = ({
                 {isDeleting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>{isSharedRemoval ? 'Removing...' : 'Deleting Task...'}</span>
+                    <span>{isSharedRemoval ? 'Removing…' : 'Deleting Task…'}</span>
                   </>
                 ) : (
                   <>

@@ -18,7 +18,10 @@ colors:
   slate-muted: "#576375"
   hairline-rule: "#dfe3ea"
   hairline-subtle: "#eceff4"
+  field-border-light: "#7a8597"
   rule-hover: "#c5ccd8"
+  brand-mark-bg: "#121418"
+  brand-mark-border: "#262b36"
   dark-cobalt-accent: "#2563eb"
   dark-cobalt-hover: "#1d4ed8"
   dark-cobalt-focus: "#60a5fa"
@@ -55,7 +58,10 @@ colors:
   dark-slate-muted: "#8b96aa"
   dark-hairline-rule: "#262b36"
   dark-hairline-subtle: "#1f242e"
+  dark-field-border: "#64748b"
   dark-rule-hover: "#3a4254"
+  dark-brand-mark-bg: "#1e2430"
+  dark-brand-mark-border: "rgba(255, 255, 255, 0.1)"
 typography:
   wordmark: {"fontFamily":"'Dancing Script', cursive, sans-serif","fontSize":"1.5rem","fontWeight":700,"lineHeight":1,"letterSpacing":"0em"}
   kpi-display: {"fontFamily":"'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif","fontSize":"1.5rem","fontWeight":700,"lineHeight":1.2,"letterSpacing":"-0.03em","fontFeature":"'tnum', 'cv02', 'cv03', 'cv04', 'cv11'"}
@@ -130,9 +136,9 @@ Full: .impeccable/design-full.md (read a section when you need its detail)
 
 ## Components
 
-- **Workspace.** Use the ruled ledger, compact Inter typography, tabular figures and 1px boundaries. Keep task borders and let long names and metadata wrap.
-- **Color and theme.** Use semantic tokens in both themes. Reserve vermilion for overload, overdue work, high load and destructive actions. Use indicator tokens for repeated status marks.
-- **Navigation.** Provide Overview, Pipeline and Members jumps; focus the destination. Keep search and cluster filters consistent across Pipeline and member lanes. Label unowned briefs “Cluster not set”.
+- **Workspace.** Use the ruled ledger, compact Inter typography, tabular figures and 1px boundaries. Keep task borders, let long names and metadata wrap (`wrap-anywhere`), and keep static text selectable (`select-none` reserved for drag/gesture surfaces and the brand wordmark).
+- **Color and theme.** Use semantic tokens in both themes (`--accent`, `--accent-ink`, `--danger-ink`, `--brand-mark-bg`, `--brand-mark-border`); avoid hardcoded accent hexes in components. Reserve vermilion for overload, overdue work, high load and destructive actions. Use indicator tokens for repeated status marks.
+- **Navigation.** Provide Overview, Pipeline and Members jumps; focus the destination. Use logical inline placement (`start-0` / `end-0`, `ps-*` / `pe-*`) for menus and search controls so RTL mirrors cleanly without clipping. Keep search and cluster filters consistent across Pipeline and member lanes. Label unowned briefs “Cluster not set”.
 - **Pipeline.** Show assigned and unassigned filters and a horizontal card strip. Page by visible cards; retain filter, scroll position and logical focus after assignment. Offer separate search and filter reset actions.
 - **Task cards.** Show load, estimate and billable time, client and project, title, deadline, priority and applicable actions. Keep brief content and reference links in task details. Empty editable stages show “Add or drop”.
 - **Task movement.** Offer direct stage changes in editable task menus, with the existing workflow safeguards. Offer Move earlier or Move later when adjacent tasks have equal deadline and completion priority. Return focus to the task and announce the result or failure.
@@ -140,9 +146,10 @@ Full: .impeccable/design-full.md (read a section when you need its detail)
 - **Free Pool.** Integrate one expandable row into Overview. Show the under-3h cutoff and each member’s assigned hours; these figures describe assignments, not leave or availability. Reveal and focus a selected member even if a workspace filter hides them.
 - **Assignment.** Organize the dialog as Member, Destination, Schedule and Review. List eligible members by assigned hours, then load; expose both values accessibly. Show projected hours after a deadline is chosen, retain overload acknowledgement and keep unassigned estimates in Pipeline.
 - **Metrics and Analytics.** Define utilization as the share assigned at least 3h on the displayed day. Define efficiency as estimated hours divided by billable hours for completed work with both measures. Include explanatory help, actual values and accessible meter scales. Collapse exception lists independently and allow member names to wrap.
-- **Briefs and forms.** Use New Brief and Create Brief; show Cluster and required-field prerequisites. Keep form footers available, retain drafts on failure, and confirm before discarding edits with Keep editing focused first. Associate privilege controls and field errors with their labels; announce setup and save feedback.
-- **Responsive and accessible controls.** Provide visible 2px keyboard focus. On phones and coarse pointers, task-action, icon and menu targets are at least 44px; phone inputs use 16px text. Support keyboard and touch without relying on drag alone.
-- **Motion.** Use brief transitions. Under reduced motion, retain color and opacity feedback, stop the marquee and spinner, use automatic scrolling, and show hold-to-purge progress without transforms.
+- **Briefs and forms.** Use New Brief and Create Brief; show Cluster and required-field prerequisites (`--danger-ink` asterisk). Validate on submit (disable submit only while busy) and retain drafts on failure; confirm before discarding edits with Keep editing focused first. Associate privilege controls and field errors with their labels; announce setup, assignment and save feedback via stable `role="status"` regions.
+- **Responsive and accessible controls.** Provide visible `2px` `:focus-visible` keyboard focus. Desktop interactive controls meet at least `24×24px` (`min-h-6`/`min-w-6` or non-overlapping pseudo-element hit areas); on phones and coarse pointers, task-action, icon and menu targets are at least `44px` and phone inputs use `16px` text. Contain scroll inside all modal and popover scroll regions (`overscroll-behavior: contain`). Support keyboard and touch without relying on drag alone.
+- **Motion.** Use brief transitions with shorter modal exits (`120ms`, `4px`) than enters (`160ms`, `6px`), `ResizeObserver`-measured collapsible swimlane height, per-lane `layoutId` drop indicators, and theme-switch transition suppression (`data-theme-switching`). Under reduced motion, retain color and opacity feedback, stop the marquee and spinner, use automatic scrolling, and show hold-to-purge progress without transforms.
+- **Copy and formatting.** Use sentence case for action buttons and menu items, typographic ellipses (`…`), locale-aware `Intl.DateTimeFormat` timestamps, and `Intl.PluralRules` count formatting (`formatCount`).
 - **Destructive confirmation.** The database purge requires a five-second hold or the alternative typed confirmation `PURGE`; communicate progress, cancellation and failure.
 - **Feedback and recovery.** Explain actionable failures near their source and offer a suitable retry. Deferred Analytics and Database & Compliance dialogs show loading feedback; a load failure leaves the workspace usable and can be dismissed.
 - **Help.** Place Help after Keyboard Shortcuts in the user menu and explain the main brief, assignment, capacity, task and analytics flows.

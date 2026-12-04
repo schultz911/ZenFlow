@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "zenflow",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -13,7 +13,10 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "lint:static": "node scripts/lint-static.mjs",
+    "typecheck:strict": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "test": "node --import tsx --test tests/*.test.ts",
+    "test:ui": "node scripts/run-ui-regressions.mjs",
     "test:rules": "firebase emulators:exec --only firestore --project demo-zenflow \"node --import tsx tests/firestore.emulator.ts\"",
     "test:e2e": "node --import tsx tests/e2e-browser.ts"
   },

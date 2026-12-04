@@ -55,11 +55,11 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
 }
 
 export interface SseHub {
-  broadcastEvent: (type: string, payload: any) => void;
+  broadcastEvent: (type: string, payload: unknown) => void;
   handleEvents: (
     req: Request,
     res: Response,
-    initialSnapshot: { users: any[]; tasks: any[] },
+    initialSnapshot: { users: ReturnType<WorkspaceRepository['getUsers']>; tasks: ReturnType<WorkspaceRepository['getTasks']> },
     access: { expiresAt: number; currentMember: () => ReturnType<WorkspaceRepository['getUsers']>[number] | undefined }
   ) => void;
   getClients: () => Array<{ id: string; res: Response }>;
@@ -76,12 +76,13 @@ export function createSseHub(maxClients = 100): SseHub {
     return member;
   };
 
-  const broadcastEvent = (type: string, payload: any) => {
+  const broadcastEvent = (type: string, payload: unknown) => {
+    const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
     const safePayload =
       type === 'user_created' || type === 'user_updated'
         ? publicMember(payload)
-        : type === 'sync_all' && payload?.users
-        ? { ...payload, users: payload.users.map(publicMember) }
+        : type === 'sync_all' && record && Array.isArray(record.users)
+        ? { ...record, users: record.users.map(publicMember) }
         : payload;
     const message = `event: update\ndata: ${JSON.stringify({ type, payload: safePayload, timestamp: new Date().toISOString() })}\n\n`;
     const managersOnly = type === 'access_request_created' || type === 'access_request_updated';
@@ -95,7 +96,7 @@ export function createSseHub(maxClients = 100): SseHub {
   const handleEvents = (
     req: Request,
     res: Response,
-    initialSnapshot: { users: any[]; tasks: any[] },
+    initialSnapshot: { users: ReturnType<WorkspaceRepository['getUsers']>; tasks: ReturnType<WorkspaceRepository['getTasks']> },
     access: StreamAccess
   ) => {
     if (clients.length >= maxClients) {

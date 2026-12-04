@@ -128,57 +128,7 @@ const COLUMNS: ColumnConfig[] = [
   },
 ];
 
-function ColumnScrollArea({
-  children,
-  taskCount,
-  unconstrained = false,
-}: {
-  children: React.ReactNode;
-  taskCount: number;
-  unconstrained?: boolean;
-}) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [hasMoreBelow, setHasMoreBelow] = useState(false);
-
-  const checkOverflow = useCallback(() => {
-    if (unconstrained) {
-      setHasMoreBelow(false);
-      return;
-    }
-    const el = scrollRef.current;
-    if (!el) return;
-    setHasMoreBelow(el.scrollHeight - el.clientHeight - el.scrollTop > 6);
-  }, [unconstrained]);
-
-  useEffect(() => {
-    checkOverflow();
-    if (unconstrained) return;
-    const el = scrollRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(checkOverflow);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [checkOverflow, taskCount, unconstrained]);
-
-  return (
-    <>
-      <div
-        ref={scrollRef}
-        onScroll={checkOverflow}
-        className={`flex-1 space-y-2 pt-0.5 pb-1 pr-0.5 ${
-          unconstrained ? '' : 'max-h-[385px] overflow-y-auto'
-        }`}
-      >
-        {children}
-      </div>
-      {hasMoreBelow && (
-        <div className="pt-1.5 mt-1 border-t border-[var(--border-subtle)] text-center text-xs font-medium text-[var(--text-muted)] tabular-nums select-none">
-          More tasks below ({taskCount} total) · Scroll
-        </div>
-      )}
-    </>
-  );
-}
+import { ColumnScrollArea } from './swimlane/ColumnScrollArea';
 
 const SwimlaneComponent: React.FC<SwimlaneProps> = ({
   user,
@@ -457,7 +407,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
       await onMoveTask(task.id, user.id, task.status, option.index + direction);
       setReorderNotice(`${task.title} moved ${direction === -1 ? 'earlier' : 'later'} to position ${option.index + direction + 1}.`);
     } catch {
-      onDisciplineMismatch?.('Could not reorder the task. Please try again.');
+      onDisciplineMismatch?.('Could not reorder the task. Try again.');
     } finally {
       reorderPending.current = false;
     }
@@ -489,7 +439,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
 
       // Moving back to pipeline unassigns & clears deadline
       if (targetStatus === 'pipeline') {
-        void Promise.resolve(onMoveTask(taskId, user.id, 'pipeline', targetIndex, null)).catch(() => onDisciplineMismatch?.('Could not move the task. Please try again.'));
+        void Promise.resolve(onMoveTask(taskId, user.id, 'pipeline', targetIndex, null)).catch(() => onDisciplineMismatch?.('Could not move the task. Try again.'));
         return;
       }
 
@@ -556,7 +506,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
 
       void Promise.resolve(onMoveTask(taskId, user.id, targetStatus, targetIndex, undefined, {
         sourceUserId: dragSourceUserId || activeDragInfo?.sourceUserId,
-      })).catch(() => onDisciplineMismatch?.('Could not move the task. Please try again.'));
+      })).catch(() => onDisciplineMismatch?.('Could not move the task. Try again.'));
     },
     [
       allWorkspaceTasks,
@@ -752,6 +702,19 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
     [validateAndExecuteMove]
   );
 
+  const bodyContentRef = useRef<HTMLDivElement>(null);
+  const [measuredBodyHeight, setMeasuredBodyHeight] = useState<number | null>(null);
+  useEffect(() => {
+    const el = bodyContentRef.current;
+    if (!el || isCollapsed) return;
+    const update = () => setMeasuredBodyHeight(el.getBoundingClientRect().height);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isCollapsed]);
+
   return (
     <motion.div
       id={`swimlane-${user.id}`}
@@ -765,7 +728,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
       transition={{ duration: 0.18 }}
       className={`ledger-frame transition-colors ${
         dragOverHeader
-          ? 'border-[#1d4ed8] dark:border-blue-400 ring-2 ring-blue-500/25'
+          ? 'border-[var(--accent)] ring-2 ring-blue-500/25'
           : ''
       }`}
     >
@@ -780,7 +743,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
         onDragOver={handleHeaderDragOver}
         onDragLeave={handleHeaderDragLeave}
         onDrop={handleHeaderDrop}
-        className={`ledger-band relative flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2 sm:px-5 transition-colors cursor-pointer select-none ${
+        className={`ledger-band relative flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-4 py-2 sm:px-5 transition-colors cursor-pointer ${
           isCollapsed ? 'border-b-0' : ''
         } ${
           dragOverHeader
@@ -799,7 +762,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   onClick={() => onMoveUserUp?.(user.id)}
                   title="Move workspace up"
                   aria-label={`Move ${user.name} up`}
-                  className="flex items-center justify-center px-1 py-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="flex min-w-6 min-h-6 items-center justify-center px-1 py-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ArrowUp className="h-2.5 w-2.5" />
                 </button>
@@ -809,7 +772,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   onClick={() => onMoveUserDown?.(user.id)}
                   title="Move workspace down"
                   aria-label={`Move ${user.name} down`}
-                  className="flex items-center justify-center px-1 py-0.5 border-t border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className="flex min-w-6 min-h-6 items-center justify-center px-1 py-0.5 border-t border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <ArrowDown className="h-2.5 w-2.5" />
                 </button>
@@ -910,7 +873,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
               type="button"
               onClick={() => onOpenWorkloadModal(user)}
               title="Click to view workload breakdown"
-              className="mobile-tap-control sm:min-h-0 flex items-center gap-1.5 pr-3 text-left hover:text-[#1d4ed8] dark:hover:text-blue-400 transition-colors cursor-pointer"
+              className="mobile-tap-control sm:min-h-6 flex items-center gap-1.5 pr-3 text-left hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
             >
               {workload.level === 'overloaded' ? (
                 <span className="ledger-alert-badge">
@@ -936,7 +899,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
 
             <div
               title="Estimated vs. billable hours on completed work"
-              className="flex items-center gap-1.5 pl-3 select-none tabular-nums whitespace-nowrap"
+              className="flex items-center gap-1.5 pl-3 tabular-nums whitespace-nowrap"
             >
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Efficiency
@@ -1136,11 +1099,12 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
             id={`swimlane-body-${user.id}`}
             key="workspace-body"
             initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
+            animate={{ opacity: 1, height: measuredBodyHeight ?? 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18, ease: [0.2, 0.7, 0.2, 1] }}
             className="overflow-hidden"
           >
+            <div ref={bodyContentRef}>
             {/* Retainer Swimlane (hidden when empty unless toggled) */}
             {(tasksByColumn.retainer.length > 0 || showEmptyOngoing) && (
               <div className="px-4 sm:px-5 pt-2.5 pb-2 border-b border-[var(--border-subtle)] bg-[var(--surface)]">
@@ -1225,9 +1189,9 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                             onClick={() => requestQuickAddChange(() => resetQuickAdd(quickAddStatus === col.status ? null : col.status))}
                             title={`Inline quick add to ${col.title}`}
                             aria-label={`Quick add to ${col.title}`}
-                            className={`mobile-tap-square sm:min-w-0 sm:min-h-0 flex items-center justify-center rounded-[5px] p-1 transition-colors cursor-pointer shrink-0 ${
+                            className={`mobile-tap-square sm:min-w-6 sm:min-h-6 flex items-center justify-center rounded-[5px] p-1 transition-colors cursor-pointer shrink-0 ${
                               quickAddStatus === col.status
-                                ? 'bg-[#1d4ed8] text-white'
+                                ? 'bg-[var(--accent)] text-white'
                                 : 'text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]'
                             }`}
                           >
@@ -1240,7 +1204,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                         <motion.div
                           initial={{ opacity: 0, y: -4 }}
                           animate={{ opacity: 1, y: 0 }}
-                          className="mb-2 rounded-[6px] p-2 text-center text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-[#1d4ed8]/30 bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]"
+                          className="mb-2 rounded-[6px] p-2 text-center text-[11px] font-semibold flex items-center justify-center gap-1.5 border border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]"
                         >
                           <ArrowDownToLine className="h-3 w-3" />
                           <span>
@@ -1280,7 +1244,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 }
                               }}
                               aria-label="Quick-add task title"
-                              placeholder="Task title... (Enter to save, Esc to cancel)"
+                              placeholder="Task title… (Enter to save, Esc to cancel)"
                               className="w-full rounded-[5px] border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
                             />
 
@@ -1360,7 +1324,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                   type="button"
                                   disabled={!quickAddTitle.trim() || !quickAddDueDate || isSubmittingQuickAdd}
                                   onClick={() => handleCommitQuickAdd(col.status)}
-                                  className="rounded-[5px] bg-[#1d4ed8] hover:bg-[#1e40af] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer disabled:opacity-40"
+                                  className="rounded-[5px] bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer disabled:opacity-40"
                                   style={{ minHeight: 'auto' }}
                                 >
                                   Add
@@ -1385,7 +1349,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 aria-label={`${isDropActive ? `Drop in ${col.title}` : `Add or drop a task in ${col.title}`} for ${user.name}`}
                                 className={`flex w-full h-12 cursor-pointer flex-col items-center justify-center rounded-[7px] px-3 py-2 text-center transition-colors ${
                                   isDropActive
-                                    ? 'border border-dashed border-[#1d4ed8] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]'
+                                    ? 'border border-dashed border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink-strong)]'
                                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
@@ -1397,7 +1361,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                             ) : (
                               <div
                                 key="empty-readonly"
-                                className="flex w-full h-20 items-center justify-center rounded-[7px] p-3 text-center text-[11px] text-[var(--text-muted)] select-none"
+                                className="flex w-full h-20 items-center justify-center rounded-[7px] p-3 text-center text-[11px] text-[var(--text-muted)]"
                               >
                                 <span>No tasks in {col.title}</span>
                               </div>
@@ -1430,7 +1394,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                                 >
                                   {isTaskDropTarget && activeDragInfo && activeDragInfo.taskId !== task.id && (
                                     <motion.div
-                                      layoutId="drop-indicator"
+                                      layoutId={`drop-indicator-${user.id}`}
                                       className="absolute -top-1 left-0 right-0 h-0.5 bg-[var(--accent-ink)] z-20 pointer-events-none"
                                     />
                                   )}
@@ -1535,6 +1499,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
                   </div>
                 )}
               </div>
+            </div>
             </div>
           </motion.div>
         )}
@@ -1661,7 +1626,7 @@ const SwimlaneComponent: React.FC<SwimlaneProps> = ({
           user={user}
           inProgressTasks={tasksByColumn.in_progress}
           onClose={() => setShowWipModal(false)}
-          onMoveToTodo={taskId => { void Promise.resolve(onMoveTask(taskId, user.id, 'todo')).catch(() => onDisciplineMismatch?.('Could not move the task. Please try again.')); }}
+          onMoveToTodo={taskId => { void Promise.resolve(onMoveTask(taskId, user.id, 'todo')).catch(() => onDisciplineMismatch?.('Could not move the task. Try again.')); }}
           onMoveToDone={taskId => validateAndExecuteMove(taskId, 'done')}
         />
       </motion.div>

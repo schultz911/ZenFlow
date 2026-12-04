@@ -273,13 +273,20 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
   // Submit duplication as subtask
   const handleDuplicate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!task || !selectedUserId || isSubmitting) return;
+    if (!task || isSubmitting || feedback?.type === 'success') return;
+
+    if (!selectedUserId) {
+      setFeedback({ type: 'error', message: 'Choose a destination board with an eligible subtask owner.' });
+      (document.getElementById('duplicatetaskmodal-field-2') ?? document.getElementById('duplicatetaskmodal-field-1'))?.focus();
+      return;
+    }
 
     if (targetStatus !== 'pipeline' && targetStatus !== 'retainer' && !targetDueDate.trim()) {
       setFeedback({
         type: 'error',
-        message: 'A deadline is required when placing subtasks into active workflow lanes.',
+        message: 'Choose a deadline before scheduling the subtask into an active lane.',
       });
+      document.getElementById('duplicatetaskmodal-field-5')?.focus();
       return;
     }
 
@@ -315,10 +322,10 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
       if (selectedTargetUser && onDuplicated) {
         onDuplicated(res.task, selectedTargetUser);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: 'error',
-        message: err.message || 'Failed to create subtask on target board.',
+        message: (err instanceof Error ? err.message : String(err)) || 'Failed to create subtask on target board.',
       });
     } finally {
       setIsSubmitting(false);
@@ -347,10 +354,10 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
             }
           }}
         >
-          <DialogPanel aria-label="Duplicate task" onClose={requestClose} busy={isSubmitting}
+          <DialogPanel aria-labelledby="create-subtask-title" onClose={requestClose} busy={isSubmitting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             className="w-full max-w-xl my-auto flex flex-col overflow-hidden"
@@ -361,7 +368,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                   <CopyPlus className="h-4 w-4" />
                 </div>
-                <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
+                <h2 id="create-subtask-title" className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
                   Create and Assign Subtask
                 </h2>
               </div>
@@ -545,7 +552,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                     ) : (
                       <div className="callout callout-warning flex items-center gap-2">
                         <AlertCircle className="h-4 w-4 shrink-0" />
-                        <span>No eligible members on this board. Please pick a different destination board.</span>
+                        <span>No eligible members on this board. Pick a different destination board.</span>
                       </div>
                     )}
                   </div>
@@ -576,6 +583,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                       disabled={isSubmitting || feedback?.type === 'success'}
                       className="field-control"
                       required
+                      onInvalid={() => setFeedback({ type: 'error', message: 'Enter a subtask title.' })}
                       id="duplicatetaskmodal-field-3"
                     />
                   </div>
@@ -596,6 +604,12 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                       <input
                         type="date"
                         required={targetStatus !== 'pipeline' && targetStatus !== 'retainer'}
+                        aria-describedby={!targetDueDate && targetStatus !== 'pipeline' && targetStatus !== 'retainer' ? 'subtask-deadline-help' : undefined}
+                        onInvalid={event => {
+                          if (event.currentTarget.form?.querySelector(':invalid') === event.currentTarget) {
+                            setFeedback({ type: 'error', message: 'Choose a deadline before scheduling the subtask into an active lane.' });
+                          }
+                        }}
                         value={targetDueDate}
                         onChange={e => setTargetDueDate(e.target.value)}
                         disabled={isSubmitting || feedback?.type === 'success'}
@@ -607,7 +621,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                         id="duplicatetaskmodal-field-5"
                       />
                       {targetStatus !== 'pipeline' && targetStatus !== 'retainer' && !targetDueDate.trim() && (
-                        <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                        <p id="subtask-deadline-help" className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
                           A deadline is required before scheduling into an active lane.
                         </p>
                       )}
@@ -710,7 +724,7 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                 {/* Feedback Message */}
                 {feedback && (
                   <div
-                    role="status"
+                    role={feedback.type === 'success' ? 'status' : 'alert'}
                     className={`callout flex items-start gap-2 ${
                       feedback.type === 'success' ? 'callout-success' : 'callout-danger'
                     }`}
@@ -759,13 +773,13 @@ export const DuplicateTaskModal: React.FC<DuplicateTaskModalProps> = ({
                   {feedback?.type !== 'success' && (
                     <button
                       type="submit"
-                      disabled={isSubmitting || !selectedUserId || (targetStatus !== 'pipeline' && !targetDueDate.trim())}
+                      disabled={isSubmitting}
                       className="button-primary"
                     >
                       {isSubmitting ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          <span>Creating...</span>
+                          <span>Creating…</span>
                         </>
                       ) : (
                         <>

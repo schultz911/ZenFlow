@@ -84,7 +84,7 @@ export const ContentSpecFields: React.FC<ContentSpecFieldsProps> = ({
           value={contentSpecifications}
           readOnly={readOnly}
           onChange={e => onChangeContentSpecifications(e.target.value)}
-          placeholder="Word count, deliverable format, tone of voice, keywords, target persona, CTA..."
+          placeholder="Word count, deliverable format, tone of voice, keywords, target persona, CTA…"
           className="field-control resize-y"
         />
       </div>
@@ -163,7 +163,7 @@ export const DesignSpecFields: React.FC<DesignSpecFieldsProps> = ({
           value={designSpecifications}
           readOnly={readOnly}
           onChange={e => onChangeDesignSpecifications(e.target.value)}
-          placeholder="Dimensions, aspect ratios, deliverable formats, quantity, visual notes, bleed/margins..."
+          placeholder="Dimensions, aspect ratios, deliverable formats, quantity, visual notes, bleed/margins…"
           className="field-control resize-y"
         />
       </div>

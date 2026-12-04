@@ -1,5 +1,5 @@
 import { apiFetch as fetch, ensureApiSession, getApiMemberId, ApiSessionRateLimitError, getRateLimitRetryMs } from './api';
-import type { QueuedMutation, RealtimeEvent } from '../types';
+import type { QueuedMutation, RealtimeEvent, Task, User } from '../types';
 
 const OFFLINE_QUEUE_KEY = 'zenflow_mutation_queue_v1';
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -114,7 +114,7 @@ export async function replayMutationQueue(): Promise<{ completed: boolean; hadIt
 
 export interface RealtimeConnectionHandlers {
   onStatusChange: (status: 'connected' | 'connecting' | 'offline') => void;
-  onSnapshot: (rawSnapshot: any) => void;
+  onSnapshot: (rawSnapshot: { users: User[]; tasks: Task[] }) => void;
   onEvent: (event: RealtimeEvent) => void;
 }
 

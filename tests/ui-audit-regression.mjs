@@ -7,10 +7,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await page.goto(`${base}?onboarding=fresh`, { waitUntil: 'networkidle' });
   const setup = page.getByRole('region', { name: 'Workspace Setup' });
-  const key = setup.getByLabel('Personal ClickUp API key');
+  const key = setup.getByLabel('Personal ClickUp API token');
   await key.fill('invalid');
   await setup.getByRole('button', { name: 'Connect' }).click();
-  await setup.getByRole('alert').getByText('Invalid ClickUp API Key').waitFor();
+  await setup.getByRole('alert').getByText(/ClickUp rejected this API token.*then try again/).waitFor();
   assert.equal(await key.getAttribute('aria-invalid'), 'true');
   assert.equal(await key.getAttribute('aria-describedby'), 'onboarding-key-error');
   await setup.getByRole('button', { name: 'Skip for now' }).click();

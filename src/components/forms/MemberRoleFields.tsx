@@ -116,7 +116,7 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
         <div className="flex flex-1 items-start gap-2.5 min-w-0">
           <div className={`hidden sm:flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] ${
             isAdministrator
-              ? 'bg-[#1d4ed8]/15 text-[var(--accent-ink)]'
+              ? 'bg-[var(--accent)]/15 text-[var(--accent-ink)]'
               : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
           }`}>
             <Shield className="h-3.5 w-3.5" />
@@ -142,7 +142,7 @@ export const MemberRoleFields: React.FC<MemberRoleFieldsProps> = ({
             onChange={e => onChangeAdministrator(e.target.checked)}
             className="sr-only peer"
           />
-          <div className="w-9 h-5 bg-[var(--border)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--focus)] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--border)] after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[var(--accent)]" />
+          <div className="w-9 h-5 bg-[var(--border)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--focus)] rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-[var(--border)] after:border after:rounded-full after:h-4 after:w-4 after:transition-[translate,border-color] motion-reduce:after:transition-none peer-checked:bg-[var(--accent)]" />
         </label>
       </div>
 

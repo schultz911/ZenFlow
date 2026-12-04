@@ -258,32 +258,15 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
       onDragEndCapture={handleDragEnd}
       className={`task-card group relative p-2.5 select-none transform-gpu flex flex-col ${showSnoozeFlyout || showMobileCardMenu ? 'z-40' : 'z-0'
         } ${isDragging
-          ? 'border-[#1d4ed8] dark:border-blue-400 bg-blue-50/50 dark:bg-blue-950/20 ring-2 ring-blue-500/20'
+          ? 'border-[var(--accent)] bg-blue-50/50 dark:bg-blue-950/20 ring-2 ring-blue-500/20'
           : task.status === 'done'
             ? 'bg-[var(--surface-subtle)]'
             : ''
         }`}
     >
       {/* Task Title */}
-      <div className="order-4 flex items-start justify-between gap-1.5">
-        <h5 className="text-[13px] font-semibold leading-snug flex-1 min-w-0">
-          <button
-            type="button"
-            onClick={() => onEdit(task)}
-            title="Click to open task details"
-            className={`mobile-tap-control sm:min-h-0 w-full text-left cursor-pointer rounded px-1 -mx-1 py-0 hover:bg-[var(--surface-subtle)] transition-colors group/title flex items-start justify-between gap-1.5 ${task.status === 'done'
-              ? 'line-through text-[var(--text-secondary)] font-medium'
-              : 'text-[var(--text-primary)] hover:text-[#1d4ed8] dark:hover:text-blue-400'
-              }`}
-          >
-            <bdi className="min-w-0 wrap-anywhere">{task.title}</bdi>
-          </button>
-        </h5>
-
-      </div>
-
       {/* Top row: Drag grip, explicit load, shared ratio, and right-aligned tabular hours */}
-      <div className={`order-1 flex flex-wrap items-center justify-between gap-y-1 mb-1 ${assigneeCount > 1 ? 'gap-1' : 'gap-1.5'}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-y-1 mb-1 ${assigneeCount > 1 ? 'gap-1' : 'gap-1.5'}`}>
         <div className={`flex items-center min-w-0 flex-nowrap whitespace-nowrap text-[11px] ${assigneeCount > 1 ? 'gap-1' : 'gap-1.5'}`}>
           {canEdit && (
             <div
@@ -367,15 +350,15 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                     ? `Your billable share: ${formatBillableDetailed(sharedBillableMs)} (${formatBillableDetailed(billableMs)} total across ${assigneeCount} assignees) · Click to correct hours`
                     : `Billable Duration: ${formatBillableDetailed(sharedBillableMs)} · Click to correct hours`
                 }
-                className="mobile-tap-square sm:!min-w-0 sm:min-h-0 -my-2.5 sm:my-0 inline-flex items-center justify-center shrink-0 cursor-pointer group/timer"
+                className="mobile-tap-square sm:!min-w-6 sm:min-h-6 -my-2.5 sm:my-0 inline-flex items-center justify-center shrink-0 cursor-pointer group/timer"
               >
                 <span
-                  className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums select-none transition-colors ${task.status === 'in_progress'
+                  className={`inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors ${task.status === 'in_progress'
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-ink-strong)] group-hover/timer:bg-blue-100 dark:group-hover/timer:bg-blue-500/25'
                     : 'text-[var(--text-secondary)] group-hover/timer:bg-[var(--surface-subtle)] group-hover/timer:text-[var(--text-primary)]'
                     }`}
                 >
-                  <Timer className={`h-2.5 w-2.5 ${task.status === 'in_progress' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)] group-hover/timer:text-[#1d4ed8]'}`} />
+                  <Timer className={`h-2.5 w-2.5 ${task.status === 'in_progress' ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)] group-hover/timer:text-[var(--accent-ink)]'}`} />
                   <span>{formatBillableHours(sharedBillableMs)}</span>
                 </span>
               </button>
@@ -405,7 +388,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
               }}
               aria-label={`0h. Log billable hours for ${task.title}`}
               title="Click to log billable hours"
-              className="mobile-tap-square sm:!min-w-0 sm:min-h-0 -my-2.5 sm:my-0 inline-flex items-center justify-center shrink-0 cursor-pointer group/timer"
+              className="mobile-tap-square sm:!min-w-6 sm:min-h-6 -my-2.5 sm:my-0 inline-flex items-center justify-center shrink-0 cursor-pointer group/timer"
             >
               <span className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium tabular-nums bg-[var(--surface-subtle)] border border-transparent group-hover/timer:border-[var(--border)] text-[var(--text-secondary)] group-hover/timer:text-[var(--text-primary)] transition-colors">
                 <Timer className="h-2.5 w-2.5" />
@@ -426,7 +409,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 e.stopPropagation();
                 setCardMenu(prev => prev ? null : 'actions');
               }}
-              className="mobile-tap-square sm:!min-w-0 sm:!min-h-0 inline-flex items-center justify-center rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="mobile-tap-square sm:!min-w-6 sm:!min-h-6 inline-flex items-center justify-center rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <MoreHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </button>
@@ -545,17 +528,34 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
       </div>
 
       {(task.client || task.project) && (
-        <p className="order-3 truncate text-[11px] text-[var(--text-secondary)] sm:whitespace-normal sm:wrap-anywhere sm:text-xs">
+        <p className="truncate text-[11px] text-[var(--text-secondary)] sm:whitespace-normal sm:wrap-anywhere sm:text-xs">
           {task.client && <span>{task.client}</span>}
           {task.client && task.project && ' · '}
           {task.project && <span className="font-semibold text-[var(--text-primary)]">{task.project}</span>}
         </p>
       )}
 
+      <div className="flex items-start justify-between gap-1.5">
+        <h5 className="text-[13px] font-semibold leading-snug flex-1 min-w-0">
+          <button
+            type="button"
+            onClick={() => onEdit(task)}
+            title="Click to open task details"
+            className={`mobile-tap-control sm:min-h-0 w-full text-left cursor-pointer rounded px-1 -mx-1 py-0 hover:bg-[var(--surface-subtle)] transition-colors group/title flex items-start justify-between gap-1.5 ${task.status === 'done'
+              ? 'line-through text-[var(--text-secondary)] font-medium'
+              : 'text-[var(--text-primary)] hover:text-[var(--accent-ink)]'
+              }`}
+          >
+            <bdi className="min-w-0 wrap-anywhere">{task.title}</bdi>
+          </button>
+        </h5>
+
+      </div>
+
       {/* Subtask Hierarchy Indicator */}
       {task.isSubtask && (
         <div
-          className="order-5 mt-0.5 flex items-center gap-1 text-[11px] text-[var(--accent-ink)] font-medium truncate"
+          className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--accent-ink)] font-medium truncate"
           title={`Subtask of: ${task.parentTaskTitle || 'Parent Task'}`}
         >
           <CornerDownRight className="h-2.5 w-2.5 shrink-0" />
@@ -566,7 +566,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
       {/* Quiet External Links Row (replaces competing colored pill badges) */}
       {((task.contentDocLink && isValidHttpUrl(task.contentDocLink)) ||
         (task.clickupUrl && isValidHttpUrl(task.clickupUrl))) && (
-        <div className="order-5 mt-1.5 flex items-center gap-2.5 flex-wrap text-[11px]" onClick={e => e.stopPropagation()}>
+        <div className="mt-1.5 flex items-center gap-2.5 flex-wrap text-[11px]" onClick={e => e.stopPropagation()}>
           {task.contentDocLink && isValidHttpUrl(task.contentDocLink) && (
             <a
               href={task.contentDocLink}
@@ -596,7 +596,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
       )}
 
       {/* Bottom Ruled Metadata Row: Deadline, Priority Flag & Quick Status Stepper */}
-      <div className="order-5 mt-2 flex items-center justify-between gap-2 pt-1.5">
+      <div className="mt-2 flex items-center justify-between gap-2 pt-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <div className="relative flex items-center" ref={snoozeRef}>
           {isDoneOrArchived ? (
@@ -627,7 +627,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 setShowSnoozeFlyout(prev => !prev);
               }}
               title={`${pillInfo.label} — Click to adjust deadline`}
-              className={`mobile-tap-control sm:min-h-0 inline-flex items-center gap-1 text-[11px] leading-none tabular-nums transition-colors cursor-pointer ${
+              className={`mobile-tap-control sm:min-h-6 inline-flex items-center gap-1 text-[11px] leading-none tabular-nums transition-colors cursor-pointer ${
                 pillInfo.iconClass.includes('red')
                   ? 'font-bold text-red-600 dark:text-red-400'
                   : pillInfo.iconClass.includes('orange') || pillInfo.iconClass.includes('amber') || pillInfo.iconClass.includes('yellow')
@@ -785,7 +785,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
               }}
               title={`Move back to ${prevStatus.replace('_', ' ')}`}
               aria-label={`Move back to ${prevStatus.replace('_', ' ')}`}
-              className="mobile-tap-square rounded-[5px] p-1 sm:min-h-0 min-w-[44px] sm:min-w-0 flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="mobile-tap-square rounded-[5px] p-1 sm:min-h-6 min-w-[44px] sm:min-w-6 flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ChevronLeft className="h-3 w-3" />
             </button>
@@ -799,7 +799,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 onMoveStatus(task.id, nextStatus);
               }}
               title={`Advance to ${nextStatus === 'done' ? 'Sent' : nextStatus.replace('_', ' ')}`}
-              className="mobile-tap-control inline-flex items-center gap-0.5 rounded-[5px] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2 sm:px-1.5 py-1 sm:py-0.5 sm:min-h-0 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="mobile-tap-control inline-flex items-center gap-0.5 rounded-[5px] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2 sm:px-1.5 py-1 sm:py-0.5 sm:min-h-6 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <span className="capitalize">{nextStatus === 'done' ? 'Sent' : nextStatus.replace('_', ' ')}</span>
               <ChevronRight className="h-2.5 w-2.5" />
@@ -812,7 +812,7 @@ export const TaskCard: React.FC<TaskCardProps> = React.memo(({
                 onMoveStatus(task.id, 'archived');
               }}
               title="Archive sent task"
-              className="mobile-tap-control inline-flex items-center gap-1 rounded-[5px] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2 sm:px-1.5 py-1 sm:py-0.5 sm:min-h-0 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="mobile-tap-control inline-flex items-center gap-1 rounded-[5px] bg-[var(--surface-subtle)] hover:bg-[var(--border)] px-2 sm:px-1.5 py-1 sm:py-0.5 sm:min-h-6 text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <Archive className="h-2.5 w-2.5" />
               <span>Archive</span>

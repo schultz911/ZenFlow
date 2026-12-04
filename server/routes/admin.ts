@@ -61,8 +61,8 @@ export function registerAdminRoutes(app: Express, deps: RouteDeps) {
       if (!syncRes.synced) return res.status(503).json({ error: 'Firestore credentials were saved, but the workspace could not be synchronized' });
       broadcastEvent('sync_all', { users: repo.getUsers(), tasks: repo.getTasks() });
       return res.json({ success: true, message: 'Firestore connected and synchronized!', ...syncRes });
-    } catch (err: any) {
-      return res.status(400).json({ error: err?.message || 'Invalid Service Account JSON' });
+    } catch (err: unknown) {
+      return res.status(400).json({ error: (err instanceof Error ? err.message : undefined) || 'Invalid Service Account JSON' });
     }
   }));
 

@@ -1,4 +1,5 @@
 import { normalizeSearchText } from './utils/search';
+import { formatCount } from './utils/format';
 import { lazy, Suspense, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { DashboardProvider, useAuth, useBoardUi, useWorkspace } from './context/DashboardContext';
 import { Header } from './components/Header';
@@ -24,9 +25,8 @@ import { WipLimitModal } from './components/WipLimitModal';
 import { OnboardingChecklist } from './components/OnboardingChecklist';
 import { User, Task, TaskStatus } from './types';
 import { getTaskAssigneeIds, groupTasksByAssignee, formatTaskStatus, formatDateOnly, quickWorkloadScore, getDaysRemaining } from './utils/workload';
-import { UserPlus, FileText, Palette, Search, Trash2, AlertTriangle, X, Loader2, RotateCcw, Keyboard } from 'lucide-react';
-import { DialogPanel } from './components/ui/DialogPanel';
-import { AnimatePresence } from 'motion/react';
+import { UserPlus, FileText, Palette, Search, Trash2, AlertTriangle, X, Loader2, RotateCcw } from 'lucide-react';
+import { KeyboardShortcutsModal } from './components/modals/KeyboardShortcutsModal';
 
 const FirestoreModal = lazy(() => import('./components/FirestoreModal').then(module => ({ default: module.FirestoreModal })));
 const AnalyticsModal = lazy(() => import('./components/AnalyticsModal').then(module => ({ default: module.AnalyticsModal })));
@@ -195,7 +195,7 @@ function DashboardContent() {
         setActiveBoardId('all');
       }
     }
-    setTimeout(() => setAnalyticsMemberJump({ memberId: user.id, source: 'Free Pool' }), 120);
+    requestAnimationFrame(() => setAnalyticsMemberJump({ memberId: user.id, source: 'Free Pool' }));
   }, [activeRoleTab, setActiveRoleTab, activeBoardId, setActiveBoardId]);
 
   // Filters & Search
@@ -725,7 +725,7 @@ function DashboardContent() {
       setQueuePrompt(null);
     } catch (error) {
       if (preservePromptOnError) throw error;
-      setQueueError(error instanceof Error ? error.message : 'Could not update the task. Please try again.');
+      setQueueError(error instanceof Error ? error.message : 'Could not update the task. Try again.');
       setQueuePrompt(null);
     } finally {
       setQueueBusy(false);
@@ -770,7 +770,9 @@ function DashboardContent() {
     setCustomUserOrder(nextList);
     try {
       localStorage.setItem('zenflow_user_order_v1', JSON.stringify(nextList));
-    } catch { }
+    } catch {
+      // Ignore storage quota or restricted-mode errors
+    }
   }, []);
 
   const handleMoveUserDown = useCallback((userId: string) => {
@@ -791,7 +793,9 @@ function DashboardContent() {
     setCustomUserOrder(nextList);
     try {
       localStorage.setItem('zenflow_user_order_v1', JSON.stringify(nextList));
-    } catch { }
+    } catch {
+      // Ignore storage quota or restricted-mode errors
+    }
   }, []);
 
   if (isAuthChecking) {
@@ -800,9 +804,11 @@ function DashboardContent() {
         <div className="flex flex-col items-center gap-3.5 text-center">
           <div
             id="zenflow-loading-logo"
-            className="flex h-11 w-11 items-center justify-center rounded-[9px] bg-[#121418] dark:bg-[#1e2430] border border-[#262b36] dark:border-white/10 text-blue-500 shrink-0"
+            className="flex h-11 w-11 items-center justify-center rounded-[9px] bg-[var(--brand-mark-bg)] border border-[var(--brand-mark-border)] text-blue-500 shrink-0"
           >
             <svg
+              aria-hidden="true"
+              focusable="false"
               viewBox="0 0 24 24"
               className="h-6 w-6"
               fill="none"
@@ -824,7 +830,7 @@ function DashboardContent() {
           </div>
           <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
             <Loader2 className="w-3.5 h-3.5 text-[var(--accent-ink)] animate-spin" />
-            <span>Verifying session...</span>
+            <span>Verifying session…</span>
           </div>
         </div>
       </div>
@@ -833,7 +839,7 @@ function DashboardContent() {
 
   return (
     <>
-      <div className={`min-h-screen bg-[var(--canvas)] text-[var(--text-primary)] font-sans antialiased transition-colors relative ${currentUser ? 'workspace-shell' : 'overflow-hidden pointer-events-none select-none filter blur-[2px]'}`}>
+      <div className={`min-h-screen bg-[var(--canvas)] text-[var(--text-primary)] font-sans transition-colors relative ${currentUser ? 'workspace-shell' : 'overflow-hidden pointer-events-none select-none filter blur-[2px]'}`}>
         <a
           href="#main-workspace"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-1.5 focus:rounded-[6px] focus:bg-[var(--accent)] focus:text-white focus:text-xs focus:font-medium focus:shadow-lg"
@@ -887,6 +893,13 @@ function DashboardContent() {
           id="main-workspace"
           data-dialog-focus-fallback
           tabIndex={-1}
+          onFocusCapture={event => {
+            const workspace = workspaceScrollRef.current;
+            const target = event.target;
+            if (!workspace || target === event.currentTarget || !event.currentTarget.contains(target) || !target.matches(':focus-visible')) return;
+            const coveredBy = getStickyWorkspaceTop(workspace) + 4 - target.getBoundingClientRect().top;
+            if (coveredBy > 0) workspace.scrollTop -= coveredBy;
+          }}
           className="mx-auto max-w-[1400px] px-4 py-4 sm:px-6 lg:px-8 pb-8"
         >
 
@@ -975,8 +988,8 @@ function DashboardContent() {
                 <Search className="h-3.5 w-3.5 text-[var(--accent-ink)] shrink-0" />
                 <span className="min-w-0 wrap-anywhere tabular-nums">
                   {activeBoardId === 'all' ? 'All clusters' : 'Selected cluster'} · Results for &ldquo;<bdi className="font-semibold text-[var(--text-primary)]">{searchQuery.trim()}</bdi>&rdquo;:{' '}
-                  <span className="font-semibold text-[var(--accent-ink)]">{matchingPipelineCount} pipeline brief{matchingPipelineCount === 1 ? '' : 's'}</span> ·{' '}
-                  <span className="font-semibold text-[var(--accent-ink)]">{matchingAssignedCount} assigned task{matchingAssignedCount === 1 ? '' : 's'}</span> · {roleFilteredUsers.length} member{roleFilteredUsers.length === 1 ? '' : 's'}.
+                  <span className="font-semibold text-[var(--accent-ink)]">{formatCount(matchingPipelineCount, 'pipeline brief')}</span> ·{' '}
+                  <span className="font-semibold text-[var(--accent-ink)]">{formatCount(matchingAssignedCount, 'assigned task')}</span> · {formatCount(roleFilteredUsers.length, 'member')}.
                 </span>
               </div>
 
@@ -1080,13 +1093,13 @@ function DashboardContent() {
                   <FileText className="h-5 w-5 text-[var(--accent-ink)]" />
                 )}
               </div>
-              <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                 {searchQuery.trim()
                   ? `No matching tasks, clients, projects, or members found in ${activeRoleTab === 'all' ? 'All Teams' : activeRoleTab.charAt(0).toUpperCase() + activeRoleTab.slice(1)}`
                   : activeRoleTab === 'all'
                   ? 'No Content or Design members yet'
                   : `No members in ${activeRoleTab === 'content' ? 'Content' : 'Design'} yet`}
-              </h3>
+              </h2>
               <p className="mt-1 text-xs text-[var(--text-secondary)] max-w-sm">
                 {searchQuery.trim()
                   ? 'Try searching with different keywords, check the filter tabs above, or clear the search query.'
@@ -1100,7 +1113,7 @@ function DashboardContent() {
                   onClick={clearWorkspaceSearch}
                   className="button-secondary mt-4"
                 >
-                  Clear Search
+                  Clear search
                 </button>
               ) : canManageMembers && (
                 <button
@@ -1282,7 +1295,7 @@ function DashboardContent() {
           onAssigned={(taskId, member, destination) => {
             assignmentNoticePreviousFocus.current = null;
             setAssignmentNotice({ taskId, member, destination, fromPipeline: assignmentFromPipeline.current });
-            if (!assignmentFromPipeline.current) window.setTimeout(() => document.getElementById('assignment-result')?.focus(), 150);
+            if (!assignmentFromPipeline.current) requestAnimationFrame(() => document.getElementById('assignment-result')?.focus());
           }}
           onClose={() => {
             assignmentFromPipeline.current = false;
@@ -1292,13 +1305,14 @@ function DashboardContent() {
         />
 
         <div className="pointer-events-none fixed bottom-12 left-4 z-40 flex max-w-[calc(100vw-2rem)] flex-col items-start gap-2 sm:bottom-4">
+          <p role="status" className="sr-only">
+            {assignmentNotice ? `${syncStatus === 'offline' ? 'Saved locally, pending sync' : assignmentNotice.member === 'Unassigned' ? 'Estimates saved' : 'Assignment saved'} · ${assignmentNotice.member} · ${assignmentNotice.destination}` : ''}
+          </p>
           {assignmentNotice && (
             <div
               ref={assignmentNoticeRef}
               id="assignment-result"
               tabIndex={-1}
-              role="status"
-              aria-live="polite"
               onFocus={event => {
                 if (event.currentTarget.contains(event.relatedTarget)) return;
                 assignmentNoticePreviousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
@@ -1314,12 +1328,11 @@ function DashboardContent() {
               <button type="button" aria-label="Dismiss assignment confirmation" onClick={dismissAssignmentNotice} className="icon-button"><X className="h-4 w-4" /></button>
             </div>
           )}
+          <p role="status" className="sr-only">{undoToast ? `${undoToast.message}. Undo is available.` : ''}</p>
           {/* Undo Toast */}
           {undoToast && (!activeDragInfo || undoToastHasFocus) && (
             <div
               ref={undoToastRef}
-              role="status"
-              aria-live="polite"
               onFocus={event => {
                 if (event.currentTarget.contains(event.relatedTarget)) return;
                 undoToastPreviousFocus.current = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
@@ -1366,96 +1379,20 @@ function DashboardContent() {
         )}
 
         {/* Keyboard Shortcuts Reference Modal */}
-        <AnimatePresence>
-          {shortcutsOpen && (
-            <div
-              className="dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-              onClick={e => {
-                if (e.target === e.currentTarget) setShortcutsOpen(false);
-              }}
-            >
-              <DialogPanel
-                aria-label="Keyboard shortcuts"
-                onClose={() => setShortcutsOpen(false)}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 6 }}
-                transition={{ duration: 0.15 }}
-                onClick={e => e.stopPropagation()}
-                className="w-full max-w-sm overflow-y-auto"
-              >
-                <div className="dialog-header">
-                  <div className="flex items-center gap-2">
-                    <Keyboard className="h-4 w-4 text-[var(--accent-ink)]" />
-                    <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">Keyboard Shortcuts</h2>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Close shortcuts"
-                    onClick={() => setShortcutsOpen(false)}
-                    className="icon-button shrink-0"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <label className="flex min-h-11 items-center gap-2.5 border-b border-[var(--border-subtle)] px-5 py-3 text-xs font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={characterShortcutsEnabled}
-                    onChange={event => {
-                      const enabled = event.target.checked;
-                      setCharacterShortcutsEnabled(enabled);
-                      try {
-                        localStorage.setItem('zenflow_character_shortcuts', enabled ? 'on' : 'off');
-                      } catch {}
-                    }}
-                  />
-                  Enable single-key shortcuts
-                </label>
-                <dl className="divide-y divide-[var(--border-subtle)] text-xs px-5 py-2">
-                  {characterShortcutsEnabled && (
-                    <>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                        <dt className="text-[var(--text-secondary)]">Focus workspace search</dt>
-                        <dd className="ledger-badge font-mono">/</dd>
-                      </div>
-                      {canCreatePipelineTask && (
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                          <dt className="text-[var(--text-secondary)]">New pipeline brief</dt>
-                          <dd className="ledger-badge font-mono">n</dd>
-                        </div>
-                      )}
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                        <dt className="text-[var(--text-secondary)]">Switch teams (All / Content / Design)</dt>
-                        <dd className="ledger-badge font-mono">1 / 2 / 3</dd>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                        <dt className="text-[var(--text-secondary)]">Toggle Free Pool</dt>
-                        <dd className="ledger-badge font-mono">f</dd>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                        <dt className="text-[var(--text-secondary)]">Open workspace analytics</dt>
-                        <dd className="ledger-badge font-mono">a</dd>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                        <dt className="text-[var(--text-secondary)]">Open shortcuts reference</dt>
-                        <dd className="ledger-badge font-mono">?</dd>
-                      </div>
-                    </>
-                  )}
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Close active modal or popover</dt>
-                    <dd className="ledger-badge font-mono">Esc</dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 py-2.5">
-                    <dt className="text-[var(--text-secondary)]">Open card details</dt>
-                    <dd className="ledger-badge font-mono">Click title</dd>
-                  </div>
-                </dl>
-              </DialogPanel>
-            </div>
-          )}
-        </AnimatePresence>
+        <KeyboardShortcutsModal
+          isOpen={shortcutsOpen}
+          onClose={() => setShortcutsOpen(false)}
+          characterShortcutsEnabled={characterShortcutsEnabled}
+          onToggleCharacterShortcuts={enabled => {
+            setCharacterShortcutsEnabled(enabled);
+            try {
+              localStorage.setItem('zenflow_character_shortcuts', enabled ? 'on' : 'off');
+            } catch {
+              // Ignore storage quota or restricted-mode errors
+            }
+          }}
+          canCreatePipelineTask={canCreatePipelineTask}
+        />
 
         {/* Floating Drag-to-Delete Zone: Shown when a card is being dragged */}
         {activeDragInfo && (

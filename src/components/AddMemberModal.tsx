@@ -138,8 +138,8 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
         clickupUsername: matchedClickup?.username || undefined,
       });
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Failed to create member');
+    } catch (err: unknown) {
+      setError((err instanceof Error ? err.message : String(err)) || 'Failed to create member');
     } finally {
       setIsSubmitting(false);
     }
@@ -164,7 +164,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
             busy={isSubmitting}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             id="add-member-modal"
@@ -195,7 +195,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
 
             <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
               {showDiscardConfirm && <DiscardConfirmation title="Discard unsaved member" onKeep={resetDiscardConfirm} onDiscard={confirmDiscard} />}
-              <div className="p-5 overflow-y-auto flex-1 space-y-4">
+              <div className="p-5 overflow-y-auto overscroll-contain flex-1 space-y-4">
                 {error && (
                   <div role="alert" className="callout callout-danger flex items-start gap-2">
                     <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -298,7 +298,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({ isOpen, onClose,
                   className="button-primary"
                 >
                   {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
-                  <span>{isSubmitting ? 'Adding...' : 'Add Team Member'}</span>
+                  <span>{isSubmitting ? 'Adding…' : 'Add team member'}</span>
                 </button>
               </div>
             </form>

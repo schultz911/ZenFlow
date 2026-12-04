@@ -57,7 +57,9 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
 
   const [newTitle, setNewTitle] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [addError, setAddError] = useState<'name' | 'save' | null>(null);
+  const titleId = useId();
+  const hintId = `${titleId}-hint`;
   const errorId = useId();
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -75,7 +77,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
     setConfirmDiscard(false);
     setIsAdding(false);
     setNewTitle('');
-    setSaveError(false);
+    setAddError(null);
   }, []);
   const requestDismiss = () => {
     if (newTitle.trim()) setConfirmDiscard(true);
@@ -105,9 +107,14 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
 
   const handleCommitAdd = async () => {
     const trimmed = newTitle.trim();
-    if (!trimmed || isSubmitting) return;
+    if (isSubmitting) return;
+    if (!trimmed) {
+      setAddError('name');
+      inputRef.current?.focus();
+      return;
+    }
     setIsSubmitting(true);
-    setSaveError(false);
+    setAddError(null);
     const canRestoreFormFocus = () => {
       const active = document.activeElement;
       const form = quickAddCardRef.current;
@@ -120,7 +127,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
       if (canRestoreFormFocus()) toggleBtnRef.current?.focus({ preventScroll: true });
       setIsAdding(false);
     } catch {
-      setSaveError(true);
+      setAddError('save');
       if (canRestoreFormFocus()) inputRef.current?.focus({ preventScroll: true });
     } finally {
       setIsSubmitting(false);
@@ -189,13 +196,23 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
           exit={{ opacity: 0, y: -4 }}
           className="mb-2.5 rounded-[7px] border border-emerald-600/50 dark:border-emerald-400/50 bg-[var(--surface)] p-2.5 space-y-2"
         >
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <label htmlFor={titleId} className="text-xs font-semibold">Ongoing task name</label>
+            <span id={hintId} className="text-[0.6875rem] text-[var(--text-muted)]">Enter to save, Esc to cancel</span>
+          </div>
           <input
+            id={titleId}
             ref={inputRef}
             type="text"
+            required
             value={newTitle}
             readOnly={isSubmitting}
-            aria-describedby={saveError ? errorId : undefined}
-            onChange={e => setNewTitle(e.target.value)}
+            aria-invalid={addError === 'name' || undefined}
+            aria-describedby={addError ? `${errorId} ${hintId}` : hintId}
+            onChange={e => {
+              setNewTitle(e.target.value);
+              if (addError === 'name') setAddError(null);
+            }}
             onKeyDown={e => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -205,13 +222,12 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
                 requestDismiss();
               }
             }}
-            placeholder="Ongoing task name... (Enter to save, Esc to cancel)"
-            className="w-full rounded-[5px] border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-emerald-600 dark:focus:border-emerald-400 focus:outline-none"
+            className="w-full rounded-[5px] border border-[var(--field-border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-emerald-600 dark:focus:border-emerald-400 focus:outline-none"
           />
 
-          {saveError && (
+          {addError && (
             <p id={errorId} role="alert" className="callout callout-danger text-xs">
-              Could not add the task. Your title is still here. Try again.
+              {addError === 'name' ? 'Enter an ongoing task name.' : 'Could not add the task. Your title is still here. Try again.'}
             </p>
           )}
           <div className="flex items-center justify-between gap-2">
@@ -222,9 +238,9 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                disabled={!newTitle.trim() || isSubmitting}
+                disabled={isSubmitting}
                 onClick={handleCommitAdd}
-                className="mobile-tap-control sm:min-h-0 rounded-[5px] bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors cursor-pointer disabled:opacity-40"
+                className="mobile-tap-control sm:min-h-0 rounded-[5px] bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-[0.6875rem] font-semibold text-white transition-colors cursor-pointer disabled:opacity-40"
               >
                 {isSubmitting ? 'Adding…' : 'Add Ongoing'}
               </button>
@@ -248,7 +264,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
-                className="task-card group relative flex flex-col gap-1 shrink-0 p-2.5 select-none w-56 sm:w-60"
+                className="task-card group relative flex flex-col gap-1 shrink-0 p-2.5 w-56 sm:w-60"
               >
                 <div className="flex items-center justify-between gap-1">
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -276,7 +292,7 @@ const RetainerSwimlaneComponent: React.FC<RetainerSwimlaneProps> = ({
                 </p>}
                 <h5 className="text-[13px] font-semibold leading-snug">
                   <button type="button" onClick={() => onEditTask(task)} title={`${task.title} · Click for details`}
-                    className="mobile-tap-control sm:min-h-0 w-full text-left text-[var(--text-primary)] break-words whitespace-normal rounded px-1 -mx-1 py-0 flex items-start hover:bg-[var(--surface-subtle)] hover:text-[#1d4ed8] dark:hover:text-blue-400 cursor-pointer">
+                    className="mobile-tap-control sm:min-h-0 w-full text-left text-[var(--text-primary)] break-words whitespace-normal rounded px-1 -mx-1 py-0 flex items-start hover:bg-[var(--surface-subtle)] hover:text-[var(--accent-ink)] cursor-pointer">
                     {task.title}
                   </button>
                 </h5>

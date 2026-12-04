@@ -56,11 +56,11 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
     try {
       const parsed = new URL(trimmed);
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        setError('Please enter a valid http:// or https:// URL.');
+        setError('Enter a valid http:// or https:// URL.');
         return;
       }
     } catch {
-      setError('Please enter a valid URL (for example, https://docs.google.com/...).');
+      setError('Enter a valid URL (for example, https://docs.google.com/...).');
       return;
     }
     pending.current = true;
@@ -95,7 +95,7 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
             busy={busy}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
+            exit={{ opacity: 0, y: 4, transition: { duration: 0.12 } }}
             transition={{ duration: 0.16, ease: [0.2, 0.7, 0.2, 1] }}
             onClick={e => e.stopPropagation()}
             className="w-full max-w-md my-auto overflow-hidden"
@@ -106,9 +106,9 @@ export const ContentLinkPromptModal: React.FC<ContentLinkPromptModalProps> = ({
                   <Link2 className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
+                  <h2 className="text-sm font-bold tracking-tight text-[var(--text-primary)]">
                     Attach Content Document Link
-                  </h3>
+                  </h2>
                   <p className="text-[11px] text-[var(--text-secondary)] truncate">
                     {task.title}
                   </p>

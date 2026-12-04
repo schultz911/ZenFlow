@@ -83,7 +83,7 @@ export function sanitizeDisciplineMetadata(raw: unknown): { value?: Record<strin
 export interface RouteDeps {
   repo: WorkspaceRepository;
   clickup: ClickUpService;
-  broadcastEvent: (type: string, payload: any) => void;
+  broadcastEvent: (type: string, payload: unknown) => void;
   firestoreLimiter: RequestHandler;
   workspaceWrite: (
     handler: (...args: Parameters<RequestHandler>) => unknown,

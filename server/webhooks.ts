@@ -3,20 +3,35 @@ import path from 'node:path';
 
 export interface WebhookRegistration { id: string; secret: string; endpoint: string }
 
+export interface WebhookDb {
+  collection(name: string): {
+    doc(id: string): {
+      get(): Promise<{ data(): Record<string, unknown> | undefined }>;
+      set(data: Record<string, unknown>): Promise<unknown>;
+    };
+  };
+}
+
 export class WebhookRegistry {
   private registrations = new Map<string, WebhookRegistration>();
   constructor(private file: string) {}
 
-  async load(db?: any) {
-    const disk = await fs.promises.readFile(this.file, 'utf8').then(JSON.parse).catch((error: any) => {
-      if (error.code !== 'ENOENT') console.warn('[Webhook] Cannot load local registrations');
+  async load(db?: WebhookDb | null) {
+    const disk = await fs.promises.readFile(this.file, 'utf8').then(JSON.parse).catch((error: unknown) => {
+      if ((error as { code?: string })?.code !== 'ENOENT') console.warn('[Webhook] Cannot load local registrations');
       return [];
     });
     const cloud = db
-      ? await db.collection('server_secrets').doc('clickup_webhooks').get().then((snapshot: any) => snapshot.data()?.registrations || []).catch(() => [])
+      ? await db
+          .collection('server_secrets')
+          .doc('clickup_webhooks')
+          .get()
+          .then(snapshot => (Array.isArray(snapshot.data()?.registrations) ? snapshot.data()?.registrations as WebhookRegistration[] : []))
+          .catch(() => [] as WebhookRegistration[])
       : [];
-    for (const item of [...disk, ...cloud]) {
-      if (typeof item.id === 'string' && typeof item.secret === 'string' && item.secret) {
+    const items = [...(Array.isArray(disk) ? disk : []), ...cloud];
+    for (const item of items) {
+      if (item && typeof item.id === 'string' && typeof item.secret === 'string' && item.secret) {
         this.registrations.set(item.id, item);
       }
     }
@@ -30,7 +45,7 @@ export class WebhookRegistry {
     return [...this.registrations.values()].at(-1);
   }
 
-  async save(registration: WebhookRegistration, db?: any) {
+  async save(registration: WebhookRegistration, db?: WebhookDb | null) {
     const previous = this.registrations.get(registration.id);
     this.registrations.set(registration.id, registration);
     try {
@@ -42,12 +57,12 @@ export class WebhookRegistry {
     }
   }
 
-  async remove(id: string, db?: any) {
+  async remove(id: string, db?: WebhookDb | null) {
     this.registrations.delete(id);
     await this.persist(db);
   }
 
-  private async persist(db?: any) {
+  private async persist(db?: WebhookDb | null) {
     const registrations = [...this.registrations.values()];
     // Cloud copy survives redeployment; private local copy supports local-only deployments.
     if (db) await db.collection('server_secrets').doc('clickup_webhooks').set({ registrations });
